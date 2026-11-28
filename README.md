@@ -1,6 +1,6 @@
 # MegaTraducteur FR – Covers Persona
 
-Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)** et **Persona 3 Reload** (PC), sous forme de mod Reloaded-II.
+Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload** et **Persona 3 Portable** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
 - le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio, on choisit ce qu'elle remplace, et le mod est prêt à tester et à partager ;
@@ -16,7 +16,7 @@ Glisser le zip du mod dans la fenêtre de Reloaded-II, puis **clic droit sur le 
 | **Aléatoire avec l'originale** | le jeu tire au hasard entre la cover et l'originale |
 | **Désactivée** | musique d'origine |
 
-Il faut aussi activer **BGME Framework** (P5R, P4G) ou **BGME Framework P3R** (P3R). Reloaded-II télécharge tout seul Ryo Framework et BGME Framework API.
+Il faut aussi activer **BGME Framework** (P5R, P4G, P3P) ou **BGME Framework P3R** (P3R). Reloaded-II télécharge tout seul Ryo Framework et BGME Framework API.
 
 ## Covers Lab
 
@@ -29,11 +29,12 @@ Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, VG
 
 ### Utilisation
 
-- **Ajouter une cover** : nom, jeu, musique remplacée (liste des musiques du jeu, avec recherche).
-- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne. L'outil coupe les silences, normalise le volume et encode au format du jeu (ADX chiffré pour P5R, HCA pour P4G/P3R). Le bouton ▶ fait écouter le fichier tel que le jeu le lira.
+- **Ajouter une cover** : nom, puis les musiques remplacées jeu par jeu (liste des musiques de chaque jeu, avec recherche). Une cover peut aller dans plusieurs jeux : quand la même musique existe ailleurs (Aria of the Soul dans P3R et P3P), l'outil le propose en un clic.
+- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne. L'outil coupe les silences, encode au format de chaque jeu (ADX chiffré pour P5R, HCA pour P4G, P3R et P3P) et le bouton ▶ fait écouter le fichier tel que le jeu le lira.
+- **Volume** : la cover est calée sur le volume de la musique d'origine qu'elle remplace, lue directement dans les fichiers du jeu (P5R, P4G, P3P ; rien n'est modifié). Pour P3R, dont la musique est dans les archives Unreal, un volume de référence est utilisé.
 - **Remplace / Aléatoire / Désactivée** : c'est le réglage par défaut du mod, et il est appliqué tout de suite dans Reloaded-II, même jeu lancé.
 - Si deux covers remplacent la même musique, elles tournent au hasard entre elles.
-- **Boucle** : par défaut toute la chanson boucle. On peut donner des points de boucle en échantillons (`352800-5000000`) ou `non`.
+- **Boucle** : l'outil cherche tout seul un passage de la fin qui ressemble à un passage plus tôt, pour que la musique se répète sans coupure. Le lien « boucle 0:58 → 2:52 » fait écouter la jonction. Sans bon passage, toute la chanson boucle. On peut aussi donner les points à la main (`0:12-2:45`) ou `non`.
 
 Le mod se met à jour tout seul après chaque changement. Il est rangé dans `data/mod/` et relié au dossier `Mods` de Reloaded-II par un raccourci (jonction Windows) : pas de copie à faire.
 
@@ -48,7 +49,7 @@ Pour changer l'image du mod : mettre un `Preview.png` dans `data/`.
 ## Comment ça marche
 
 - `covers.json` décrit le mod et les covers. Les fichiers audio restent hors de git (`data/`).
-- Chaque cover devient une **nouvelle piste** (ID 18501, 18502… par jeu), rangée dans `BGME/<jeu>/` du mod. BGME Framework la charge via Ryo : rien n'est écrasé dans le jeu.
+- Chaque cover devient une **nouvelle piste** par jeu (ID 18501, 18502…), rangée dans `BGME/<jeu>/` du mod. L'option Reloaded-II s'appelle `<JEU>_<Cover>` (ex. `P3P_AriaOfTheSoul`). BGME Framework la charge via Ryo : rien n'est écrasé dans le jeu.
 - La DLL lit la config Reloaded-II et envoie à BGME un script de musique, par exemple :
   ```
   global_bgm[471]:

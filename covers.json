@@ -10,94 +10,208 @@
   },
   "covers": [
     {
-      "key": "P5R_LifeWillChange",
-      "game": "P5R",
+      "key": "LifeWillChange",
       "title": "Life Will Change",
-      "cue_id": 18501,
-      "targets": [
-        471
-      ],
-      "target_names": [
-        "Life Will Change"
-      ],
-      "mode": "Remplacer",
       "loop": "",
-      "duration": 201.0
+      "duration": 201.0,
+      "games": {
+        "P5R": {
+          "cue_id": 18501,
+          "targets": [
+            471
+          ],
+          "target_names": [
+            "Life Will Change"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -10.1,
+          "measured": true
+        }
+      },
+      "lufs": -8.4,
+      "master": "LifeWillChange.webm:1795882388",
+      "loop_auto": {
+        "start": 0.0,
+        "end": 200.986625,
+        "score": 0.8241944313049316,
+        "auto": false
+      },
+      "loop_used": [
+        0.0,
+        200.986625
+      ]
     },
     {
-      "key": "P4G_YourAffection",
-      "game": "P4G",
+      "key": "YourAffection",
       "title": "Your Affection",
-      "cue_id": 18501,
-      "targets": [
-        22
-      ],
-      "target_names": [
-        "Your Affection"
-      ],
-      "mode": "Remplacer",
       "loop": "",
-      "duration": 87.4
+      "duration": 87.4,
+      "games": {
+        "P4G": {
+          "cue_id": 18501,
+          "targets": [
+            22
+          ],
+          "target_names": [
+            "Your Affection"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -11.4,
+          "measured": true
+        }
+      },
+      "lufs": -7.9,
+      "master": "YourAffection.webm:1795882392",
+      "loop_auto": {
+        "start": 6.4267,
+        "end": 79.0,
+        "score": 0.889,
+        "auto": true
+      },
+      "loop_used": [
+        6.4267,
+        79.0
+      ]
     },
     {
-      "key": "P4G_YourAffectionMetal",
-      "game": "P4G",
+      "key": "YourAffectionMetal",
       "title": "Your Affection (Métal)",
-      "cue_id": 18502,
-      "targets": [
-        22
-      ],
-      "target_names": [
-        "Your Affection"
-      ],
-      "mode": "Desactivee",
       "loop": "",
-      "duration": 126.9
+      "duration": 126.9,
+      "games": {
+        "P4G": {
+          "cue_id": 18502,
+          "targets": [
+            22
+          ],
+          "target_names": [
+            "Your Affection"
+          ],
+          "mode": "Desactivee",
+          "target_lufs": -11.4,
+          "measured": true
+        }
+      },
+      "lufs": -9.6,
+      "master": "YourAffectionMetal.webm:1795882396",
+      "loop_auto": {
+        "start": 2.2777,
+        "end": 82.95,
+        "score": 0.952,
+        "auto": true
+      },
+      "loop_used": [
+        2.2777,
+        82.95
+      ]
     },
     {
-      "key": "P4G_SignsOfLove",
-      "game": "P4G",
+      "key": "SignsOfLove",
       "title": "Signs of Love",
-      "cue_id": 18503,
-      "targets": [
-        25
-      ],
-      "target_names": [
-        "Signs of Love"
-      ],
-      "mode": "Remplacer",
       "loop": "",
-      "duration": 108.2
+      "duration": 108.2,
+      "games": {
+        "P4G": {
+          "cue_id": 18503,
+          "targets": [
+            25
+          ],
+          "target_names": [
+            "Signs of Love"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -11.9,
+          "measured": true
+        }
+      },
+      "lufs": -13.8,
+      "master": "SignsOfLove.webm:1795882400",
+      "loop_auto": {
+        "start": 0.004,
+        "end": 82.25,
+        "score": 0.961,
+        "auto": true
+      },
+      "loop_used": [
+        0.004,
+        82.25
+      ]
     },
     {
-      "key": "P3R_ItsGoingDownNow",
-      "game": "P3R",
+      "key": "ItsGoingDownNow",
       "title": "It's Going Down Now",
-      "cue_id": 18501,
-      "targets": [
-        128
-      ],
-      "target_names": [
-        "It's Going Down Now"
-      ],
-      "mode": "Remplacer",
       "loop": "",
-      "duration": 180.8
+      "duration": 180.8,
+      "games": {
+        "P3R": {
+          "cue_id": 18501,
+          "targets": [
+            128
+          ],
+          "target_names": [
+            "It's Going Down Now"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -14.0,
+          "measured": false
+        }
+      },
+      "lufs": -8.8,
+      "master": "ItsGoingDownNow.webm:1795882403",
+      "loop_auto": {
+        "start": 58.1607,
+        "end": 172.45,
+        "score": 0.945,
+        "auto": true
+      },
+      "loop_used": [
+        58.1607,
+        172.45
+      ]
     },
     {
-      "key": "P3R_AriaOfTheSoul",
-      "game": "P3R",
+      "key": "AriaOfTheSoul",
       "title": "Aria of the Soul",
-      "cue_id": 18502,
-      "targets": [
-        54
-      ],
-      "target_names": [
-        "Aria of The Soul"
-      ],
-      "mode": "Remplacer",
       "loop": "",
-      "duration": 117.6
+      "duration": 117.6,
+      "games": {
+        "P3R": {
+          "cue_id": 18502,
+          "targets": [
+            54
+          ],
+          "target_names": [
+            "Aria of The Soul"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -14.0,
+          "measured": false
+        },
+        "P3P": {
+          "cue_id": 18501,
+          "targets": [
+            54
+          ],
+          "target_names": [
+            "Aria of the Soul"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -15.7,
+          "measured": true
+        }
+      },
+      "lufs": -7.7,
+      "master": "AriaOfTheSoul.webm:1795882406",
+      "loop_auto": {
+        "start": 0.0,
+        "end": 117.610875,
+        "score": 0.8234001994132996,
+        "auto": false
+      },
+      "loop_used": [
+        0.0,
+        117.610875
+      ]
     }
   ]
 }

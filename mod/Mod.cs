@@ -112,6 +112,7 @@ public class Mod : ModBase
         if (appId.Contains("p5r")) return "P5R";
         if (appId.Contains("p4g")) return "P4G";
         if (appId.Contains("p3r")) return "P3R";
+        if (appId.Contains("p3p")) return "P3P";
         return null;
     }
 

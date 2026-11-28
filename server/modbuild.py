@@ -37,16 +37,17 @@ def config_source(data: dict) -> str:
              "using System.ComponentModel;", "", "namespace megatraducteur.covers.Configuration;", "",
              "public partial class Config", "{"]
     for game in project.GAMES:
-        for c in [c for c in data["covers"] if c["game"] == game]:
-            mode = MODE_ENUM.get(c.get("mode"), "Remplacer")
+        for c in [c for c in data["covers"] if game in c["games"]]:
+            g = c["games"][game]
+            mode = MODE_ENUM.get(g.get("mode"), "Remplacer")
             desc = c.get("description") or f"Cover FR de {c['title']}."
-            if c.get("target_names"):
-                desc += f" Remplace : {', '.join(c['target_names'])}."
+            if g.get("target_names"):
+                desc += f" Remplace : {', '.join(g['target_names'])}."
             lines += [f'    [Category("{_cs(project.GAMES[game]["name"])}")]',
                       f'    [DisplayName("{_cs(c["title"])}")]',
                       f'    [Description("{_cs(desc)}")]',
                       f"    [DefaultValue(CoverMode.{mode})]",
-                      f"    public CoverMode {c['key']} {{ get; set; }} = CoverMode.{mode};", ""]
+                      f"    public CoverMode {project.option(game, c['key'])} {{ get; set; }} = CoverMode.{mode};", ""]
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -113,13 +114,14 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
         if f.suffix in (".dll", ".json") and f.name != "megatraducteur.covers.runtimeconfig.json":
             shutil.copy2(f, mod_dir / f.name)
     (mod_dir / "ModConfig.json").write_text(json.dumps(mod_config(data), indent=2, ensure_ascii=False), "utf-8")
-    runtime = [{"key": c["key"], "game": c["game"], "cueId": c["cue_id"], "targets": c["targets"]} for c in data["covers"]]
+    runtime = [{"key": project.option(game, c["key"]), "game": game, "cueId": g["cue_id"], "targets": g["targets"]}
+               for c in data["covers"] for game, g in c["games"].items()]
     (mod_dir / "covers.json").write_text(json.dumps(runtime, indent=2), "utf-8")
     preview = ROOT / "data" / "Preview.png"
     shutil.copy2(preview if preview.exists() else SRC / "Preview.png", mod_dir / "Preview.png")
 
     # Retire l'audio des covers supprimées
-    wanted = {f"{c['game']}/{project.file_stem(c)}" for c in data["covers"]}
+    wanted = {f"{game}/{project.file_stem(c, game)}" for c in data["covers"] for game in c["games"]}
     for f in (mod_dir / "BGME").rglob("*.*") if (mod_dir / "BGME").exists() else []:
         if f"{f.parent.name}/{f.stem}" not in wanted:
             f.unlink()

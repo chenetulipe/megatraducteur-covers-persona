@@ -23,7 +23,7 @@ function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* rien */ }
 }
 
-const GAME_ORDER = ['P5R', 'P4G', 'P3R']
+const GAME_ORDER = ['P5R', 'P4G', 'P3R', 'P3P']
 const MODES = [
   { id: 'Remplacer', label: 'Remplace', title: 'La cover joue à la place de la musique du jeu. Si plusieurs covers remplacent la même musique, le jeu tire au hasard entre elles (sans l’originale).' },
   { id: 'Aleatoire', label: 'Aléatoire', title: 'Le jeu tire au hasard entre la cover et l\'originale' },
@@ -56,27 +56,48 @@ function Segmented({ items, value, onChange, small }) {
 }
 
 /* ---------- Ligne d'une cover ---------- */
-function CoverRow({ c, playing, busy, act }) {
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const allBuilt = (c) => Object.values(c.games).every((g) => g.built)
+
+function CoverRow({ c, game, games, playing, busy, act }) {
   const [over, setOver] = useState(false)
-  const status = busy ? 'busy' : c.built ? 'ok' : c.source ? 'src' : 'todo'
+  const g = c.games[game]
+  const status = busy ? 'busy' : g.built ? 'ok' : c.source ? 'src' : 'todo'
+  const others = Object.keys(c.games).filter((x) => x !== game)
+  const loop = c.loop_used
+  const wholeLoop = loop && loop[0] < 0.5 && c.duration && loop[1] > c.duration - 0.5
   return (
     <div role="row" className={`row cover-row ${over ? 'is-over' : ''} ${playing ? 'is-playing' : ''}`}
       onDragOver={(e) => { e.preventDefault(); if (!over) setOver(true) }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false) }}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) act.upload(c, f) }}>
       <span className="c-vo">
-        <button className={`play play-vf ${playing ? 'is-on' : ''}`} disabled={!c.built}
-          onClick={() => act.play(c)} aria-label={`Écouter ${c.title}`}
-          title={c.built ? 'Écouter la version du jeu' : 'Pas encore d\'audio'}>
+        <button className={`play play-vf ${playing ? 'is-on' : ''}`} disabled={!g.built}
+          onClick={() => act.play(c, game)} aria-label={`Écouter ${c.title}`}
+          title={g.built ? 'Écouter la version du jeu' : 'Pas encore d\'audio'}>
           {playing ? <I.Bars /> : <I.Play size={12} />}
         </button>
       </span>
       <span className="c-cover">
-        <b title={c.title}>{c.title}</b>
-        <small title={`ID ${c.targets.join(', ')}`}>
-          remplace {c.target_names?.length ? c.target_names.join(', ') : `la piste ${c.targets.join(', ')}`}
-          {c.duration ? ` · ${dur(c.duration)}` : ''}
+        <b title={c.title}>{c.title}{others.map((x) => <span key={x} className="tag tag-sm" title={`Aussi dans ${games[x]}`}>{x}</span>)}</b>
+        <small title={`ID ${g.targets.join(', ')}`}>
+          remplace {g.target_names?.length ? g.target_names.join(', ') : `la piste ${g.targets.join(', ')}`}
+          {c.duration ? ` · ${mmss(c.duration)}` : ''}
         </small>
+        {g.built && (
+          <small className="c-meta">
+            {loop ? (
+              <button className="link-sm" onClick={() => act.junction(c, game)} title="Écouter le passage où la musique se répète">
+                <I.Loop size={12} /> {wholeLoop ? 'boucle sur toute la chanson' : `boucle ${mmss(loop[0])} → ${mmss(loop[1])}`}
+              </button>
+            ) : <span>sans boucle</span>}
+            {g.target_lufs != null && (
+              <span title={g.measured ? `Volume calé sur la musique d'origine (${g.target_lufs} LUFS)` : `Musique d'origine illisible : volume de référence du jeu (${g.target_lufs} LUFS)`}>
+                <I.Volume size={12} /> {g.measured ? 'volume de l\'original' : 'volume de référence'}
+              </span>
+            )}
+          </small>
+        )}
       </span>
       <span className="c-src">
         {busy ? (
@@ -94,7 +115,7 @@ function CoverRow({ c, playing, busy, act }) {
         )}
       </span>
       <span className="c-mode">
-        <Segmented small items={MODES} value={c.user_mode || c.mode} onChange={(m) => act.mode(c, m)} />
+        <Segmented small items={MODES} value={g.user_mode || g.mode} onChange={(m) => act.mode(c, game, m)} />
       </span>
       <span className="c-status">
         {status === 'ok' && <span className="badge badge-ok">Prête</span>}
@@ -135,31 +156,61 @@ function Dialog({ title, onClose, children, wide }) {
 /* ---------- Ajouter / modifier une cover ---------- */
 function CoverDialog({ game, games, cover, onClose, onSaved }) {
   const editing = !!cover
-  const [g, setG] = useState(cover?.game || game)
   const [title, setTitle] = useState(cover?.title || '')
-  const [targets, setTargets] = useState(cover ? cover.targets.map((id, i) => ({ cue_id: id, name: cover.target_names?.[i] || `Piste ${id}` })) : [])
+  // { P3R: [{cue_id, name}], P3P: [...] }
+  const [picked, setPicked] = useState(() => {
+    if (!cover) return { [game]: [] }
+    const out = {}
+    for (const [g, v] of Object.entries(cover.games)) out[g] = v.targets.map((id, i) => ({ cue_id: id, name: v.target_names?.[i] || `Piste ${id}` }))
+    return out
+  })
+  const [tab, setTab] = useState(cover ? (cover.games[game] ? game : Object.keys(cover.games)[0]) : game)
   const [loop, setLoop] = useState(cover?.loop || '')
   const [desc, setDesc] = useState(cover?.description || '')
   const [music, setMusic] = useState(null)
   const [q, setQ] = useState('')
   const [manual, setManual] = useState('')
+  const [matches, setMatches] = useState({})
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { setMusic(null); api(`/music/${g}`).then(setMusic).catch(() => setMusic([])) }, [g])
+  useEffect(() => { setMusic(null); setQ(''); api(`/music/${tab}`).then(setMusic).catch(() => setMusic([])) }, [tab])
   const found = useMemo(() => {
     if (!music) return []
     const s = q.trim().toLowerCase()
     return music.filter((t) => !s || t.name.toLowerCase().includes(s) || String(t.cue_id) === s
-      || t.category.toLowerCase().includes(s) || t.tags.some((x) => x.toLowerCase().includes(s))).slice(0, 60)
+      || t.category.toLowerCase().includes(s) || t.tags.some((x) => x.toLowerCase().includes(s))).slice(0, 80)
   }, [music, q])
-  const toggle = (t) => setTargets((ts) => ts.some((x) => x.cue_id === t.cue_id) ? ts.filter((x) => x.cue_id !== t.cue_id) : [...ts, t])
+
+  // La même musique dans les autres jeux : proposée en un clic
+  const names = Object.values(picked).flat().map((t) => t.name).join('|')
+  useEffect(() => {
+    const list = [...new Set(names.split('|').filter(Boolean))]
+    Promise.all(list.map((n) => api(`/music-match?name=${encodeURIComponent(n)}`).catch(() => ({}))))
+      .then((rs) => {
+        const out = {}
+        for (const r of rs) for (const [g, ts] of Object.entries(r)) for (const t of ts) {
+          if ((picked[g] || []).some((x) => x.cue_id === t.cue_id)) continue
+          ;(out[g] ||= []).some((x) => x.cue_id === t.cue_id) || out[g].push(t)
+        }
+        setMatches(out)
+      })
+  }, [names]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = (g, t) => setPicked((p) => {
+    const cur = p[g] || []
+    const next = cur.some((x) => x.cue_id === t.cue_id) ? cur.filter((x) => x.cue_id !== t.cue_id) : [...cur, { cue_id: t.cue_id, name: t.name }]
+    return { ...p, [g]: next }
+  })
+  const removeGame = (g) => setPicked((p) => { const n = { ...p }; delete n[g]; return n })
+  const chosen = Object.entries(picked).filter(([, ts]) => ts.length)
 
   const save = async (close) => {
     setErr(''); setSaving(true)
-    const body = { title, targets: targets.map((t) => t.cue_id), target_names: targets.map((t) => t.name), loop, description: desc }
+    const gamesBody = Object.fromEntries(chosen.map(([g, ts]) => [g, { targets: ts.map((t) => t.cue_id), target_names: ts.map((t) => t.name) }]))
+    const body = { title, games: gamesBody, loop, description: desc }
     try {
-      const res = editing ? await api(`/covers/${cover.key}`, json('PATCH', body)) : await api('/covers', json('POST', { ...body, game: g }))
+      const res = editing ? await api(`/covers/${cover.key}`, json('PATCH', body)) : await api('/covers', json('POST', body))
       onSaved(res, !editing); close()
     } catch (e) { setErr(e.message) }
     setSaving(false)
@@ -168,40 +219,54 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
   return (
     <Dialog title={editing ? `Modifier « ${cover.title} »` : 'Ajouter une cover'} onClose={onClose} wide>
       {(close) => (<>
-        <div className="field-grid">
-          <div className="field">
-            <label htmlFor="c-title">Nom de la cover</label>
-            <div className="field-row"><input id="c-title" autoFocus value={title} placeholder="Last Surprise" onChange={(e) => setTitle(e.target.value)} /></div>
-          </div>
-          <div className="field">
-            <label htmlFor="c-game">Jeu</label>
-            <div className="select">
-              <select id="c-game" value={g} disabled={editing} onChange={(e) => { setG(e.target.value); setTargets([]) }}>
-                {GAME_ORDER.map((id) => <option key={id} value={id}>{games[id]}</option>)}
-              </select>
-            </div>
-          </div>
+        <div className="field">
+          <label htmlFor="c-title">Nom de la cover</label>
+          <div className="field-row"><input id="c-title" autoFocus={!editing} value={title} placeholder="Last Surprise" onChange={(e) => setTitle(e.target.value)} /></div>
         </div>
 
         <div className="field">
-          <label>Musique du jeu remplacée</label>
-          {targets.length > 0 && (
+          <label>Musiques remplacées, jeu par jeu</label>
+          <div className="game-tabs" role="tablist">
+            {GAME_ORDER.map((g) => {
+              const n = (picked[g] || []).length
+              return (
+                <button key={g} role="tab" aria-selected={tab === g} className={`game-tab ${tab === g ? 'is-on' : ''} ${n ? 'has' : ''}`} onClick={() => setTab(g)}>
+                  {games[g]} {n > 0 && <span className="count">{n}</span>}
+                </button>
+              )
+            })}
+          </div>
+
+          {(picked[tab] || []).length > 0 && (
             <div className="chips">
-              {targets.map((t) => (
-                <button key={t.cue_id} className="chip" onClick={() => toggle(t)} title="Retirer">{t.name} <small>{t.cue_id}</small> <I.Close size={11} /></button>
+              {picked[tab].map((t) => (
+                <button key={t.cue_id} className="chip" onClick={() => toggle(tab, t)} title="Retirer">{t.name} <small>{t.cue_id}</small> <I.Close size={11} /></button>
               ))}
+              <button className="link small" onClick={() => removeGame(tab)}>Retirer ce jeu</button>
             </div>
           )}
+
+          {Object.keys(matches).length > 0 && (
+            <div className="suggest-games">
+              <span>La même musique existe aussi dans :</span>
+              {Object.entries(matches).map(([g, ts]) => ts.map((t) => (
+                <button key={g + t.cue_id} className="chip chip-add" onClick={() => toggle(g, t)}>
+                  <I.Plus size={11} /> {games[g]} · {t.name}
+                </button>
+              )))}
+            </div>
+          )}
+
           {music === null ? <p className="help"><span className="spin" /> Chargement de la liste…</p> : music.length ? (<>
             <label className="search search-wide">
               <I.Search />
-              <input type="search" placeholder="Chercher une musique (nom, lieu, ID…)" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input type="search" placeholder={`Chercher une musique de ${games[tab]} (nom, lieu, ID…)`} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
             <div className="music-list" role="listbox">
               {found.map((t) => {
-                const on = targets.some((x) => x.cue_id === t.cue_id)
+                const on = (picked[tab] || []).some((x) => x.cue_id === t.cue_id)
                 return (
-                  <button key={t.cue_id} role="option" aria-selected={on} className={`music ${on ? 'is-on' : ''}`} onClick={() => toggle(t)}>
+                  <button key={t.cue_id} role="option" aria-selected={on} className={`music ${on ? 'is-on' : ''}`} onClick={() => toggle(tab, t)}>
                     <span className="music-check">{on && <I.Check size={12} />}</span>
                     <span className="music-name">{t.name}</span>
                     <span className="music-cat">{[t.category, ...t.tags].filter(Boolean).join(' · ')}</span>
@@ -215,7 +280,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
             <p className="help">La liste des musiques vient de BGME Framework, qui n'est pas installé dans Reloaded-II. Tu peux entrer l'ID à la main.</p>
             <div className="field-row">
               <input value={manual} placeholder="ID de la musique (ex. 471)" onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} />
-              <button className="btn" disabled={!manual} onClick={() => { toggle({ cue_id: +manual, name: `Piste ${manual}` }); setManual('') }}>Ajouter</button>
+              <button className="btn" disabled={!manual} onClick={() => { toggle(tab, { cue_id: +manual, name: `Piste ${manual}` }); setManual('') }}>Ajouter</button>
             </div>
           </>)}
         </div>
@@ -223,8 +288,8 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
         <div className="field-grid">
           <div className="field">
             <label htmlFor="c-loop">Boucle <span className="muted">(facultatif)</span></label>
-            <div className="field-row"><input id="c-loop" value={loop} placeholder="toute la chanson" onChange={(e) => setLoop(e.target.value)} /></div>
-            <p className="help">Points en échantillons (<code>352800-5000000</code>), ou <code>non</code>.</p>
+            <div className="field-row"><input id="c-loop" value={loop} placeholder="automatique" onChange={(e) => setLoop(e.target.value)} /></div>
+            <p className="help">Vide : trouvée toute seule. Sinon début-fin, ex. <code>0:12-2:45</code>, ou <code>non</code>.</p>
           </div>
           <div className="field">
             <label htmlFor="c-desc">Description dans Reloaded-II <span className="muted">(facultatif)</span></label>
@@ -234,8 +299,9 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
 
         {err && <p className="rl-msg">{err}</p>}
         <div className="dialog-actions">
+          <span className="muted small">{chosen.length ? `Dans : ${chosen.map(([g]) => g).join(', ')}` : 'Choisis au moins une musique'}</span>
           <button className="btn" onClick={close}>Annuler</button>
-          <button className="btn btn-primary" onClick={() => save(close)} disabled={saving || !title.trim() || !targets.length}>
+          <button className="btn btn-primary" onClick={() => save(close)} disabled={saving || !title.trim() || !chosen.length}>
             {saving ? <span className="spin light" /> : null} {editing ? 'Enregistrer' : 'Ajouter'}
           </button>
         </div>
@@ -408,7 +474,7 @@ function Publish({ state, onClose }) {
   const [res, setRes] = useState(null)
   const [err, setErr] = useState('')
   const set = (k, v) => setMod((m) => ({ ...m, [k]: v }))
-  const missing = state.covers.filter((c) => !c.built)
+  const missing = state.covers.filter((c) => !allBuilt(c))
   const make = async () => {
     setBusy(true); setErr('')
     try {
@@ -515,10 +581,16 @@ export default function App() {
   }
 
   const act = {
-    play: (c) => {
-      const url = `/api/covers/${c.key}/play?v=${c.version}`
+    play: (c, g) => {
+      const v = c.games[g]
+      const url = `/api/covers/${c.key}/play?game=${g}&v=${v.version}`
       if (now.url === url) return audio.toggle()
-      audio.play(url, { title: c.title, kind: 'vf', key: c.key, text: `${state.games[c.game]} · remplace ${c.target_names?.join(', ') || c.targets.join(', ')}` })
+      audio.play(url, { title: c.title, kind: 'vf', key: `${c.key}:${g}`, text: `${state.games[g]} · remplace ${v.target_names?.join(', ') || v.targets.join(', ')}` })
+    },
+    junction: (c, g) => {
+      const url = `/api/covers/${c.key}/junction?game=${g}&v=${c.games[g].version}`
+      if (now.url === url) return audio.toggle()
+      audio.play(url, { title: `${c.title} : la boucle`, kind: 'vf', key: `${c.key}:${g}`, text: 'Les dernières secondes avant la fin de boucle, puis le début de boucle : c\'est ce qu\'on entend quand la musique se répète.' })
     },
     pick: (c) => { pickTarget.current = c; fileRef.current?.click() },
     upload: (c, file) => withBusy(c, 'Conversion…', async () => {
@@ -528,9 +600,9 @@ export default function App() {
       toast(`${c.title} : prête`)
       return res
     }),
-    mode: async (c, mode) => {
-      setCover({ ...c, mode, user_mode: mode })
-      try { setCover(await api(`/covers/${c.key}`, json('PATCH', { mode }))) } catch (e) { toast(e.message, 'err'); refresh() }
+    mode: async (c, g, mode) => {
+      setCover({ ...c, games: { ...c.games, [g]: { ...c.games[g], mode, user_mode: mode } } })
+      try { setCover(await api(`/covers/${c.key}/mode`, json('POST', { game: g, mode }))) } catch (e) { toast(e.message, 'err'); refresh() }
     },
     reveal: (c) => api(`/covers/${c.key}/reveal`, { method: 'POST' }).catch((e) => toast(e.message, 'err')),
     edit: (c) => setDialog({ type: 'edit', cover: c }),
@@ -561,8 +633,8 @@ export default function App() {
     return <div className="app"><div className="setup"><span className="spin big" /><h2>Chargement…</h2></div></div>
   }
 
-  const covers = state.covers.filter((c) => c.game === game)
-  const ready = state.covers.filter((c) => c.built).length
+  const covers = state.covers.filter((c) => c.games[game])
+  const ready = state.covers.filter(allBuilt).length
   const r = state.reloaded
   const left = reloadedSteps(r).filter((x) => !x.ok).length
   const gamesOn = GAME_ORDER.filter((id) => gameReady(r.games?.[id]))
@@ -604,8 +676,8 @@ export default function App() {
         <nav aria-label="Jeux">
           <h2 className="side-title">Jeux</h2>
           {GAME_ORDER.map((id) => {
-            const list = state.covers.filter((c) => c.game === id)
-            const done = list.filter((c) => c.built).length
+            const list = state.covers.filter((c) => c.games[id])
+            const done = list.filter((c) => c.games[id].built).length
             const p = pct(done, list.length)
             return (
               <button key={id} className={`char ${id === game ? 'is-on' : ''} ${list.length && p === 100 ? 'is-full' : ''}`} onClick={() => setGame(id)}>
@@ -628,7 +700,7 @@ export default function App() {
           <div>
             <h2 className="title">{state.games[game]} <span className="tag">{game}</span></h2>
             <p className="muted">
-              {covers.length} cover{covers.length > 1 ? 's' : ''}, {covers.filter((c) => c.built).length} prête{covers.filter((c) => c.built).length > 1 ? 's' : ''}
+              {covers.length} cover{covers.length > 1 ? 's' : ''}, {covers.filter((c) => c.games[game].built).length} prête{covers.filter((c) => c.games[game].built).length > 1 ? 's' : ''}
               {gameReady(r.games?.[game]) ? ' · mod activé dans Reloaded-II' : ''}
             </p>
           </div>
@@ -648,13 +720,13 @@ export default function App() {
                 <button className="btn btn-primary" onClick={() => setDialog({ type: 'add' })}><I.Plus /> Ajouter une cover</button>
               </div>
             ) : covers.map((c) => (
-              <CoverRow key={c.key} c={c} playing={playingKey === c.key} busy={busy[c.key]} act={act} />
+              <CoverRow key={c.key} c={c} game={game} games={state.games} playing={playingKey === `${c.key}:${game}`} busy={busy[c.key]} act={act} />
             ))}
           </div>
         </div>
         <p className="keys">
           Glisse un fichier audio (WAV, MP3, FLAC…) sur une ligne pour l'utiliser. <b>Remplace</b> : la cover joue à la place de la musique.
-          {' '}<b>Aléatoire</b> : le jeu tire au hasard entre la cover et l'originale. Le choix s'applique aussi pendant que le jeu tourne.
+          {' '}<b>Aléatoire</b> : le jeu tire au hasard entre la cover et l'originale. Le volume est calé sur la musique d'origine et la boucle est trouvée toute seule (clique sur « boucle » pour écouter la jonction).
         </p>
       </main>
 
@@ -666,7 +738,7 @@ export default function App() {
       {(dialog?.type === 'add' || dialog?.type === 'edit') && (
         <CoverDialog game={game} games={state.games} cover={dialog.cover} onClose={() => setDialog(null)}
           onSaved={(c, isNew) => {
-            if (isNew) { setState((s) => ({ ...s, covers: [...s.covers, c] })); setGame(c.game); toast(`${c.title} ajoutée : dépose son fichier audio sur la ligne`) }
+            if (isNew) { setState((s) => ({ ...s, covers: [...s.covers, c] })); if (!c.games[game]) setGame(Object.keys(c.games)[0]); toast(`${c.title} ajoutée : dépose son fichier audio sur la ligne`) }
             else setCover(c)
             setTimeout(refresh, 1500)
           }} />

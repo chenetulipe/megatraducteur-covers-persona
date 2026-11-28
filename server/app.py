@@ -17,7 +17,9 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import deps
 import detect
+import looper
 import modbuild
+import originals
 import project
 import tools
 import updater
@@ -96,6 +98,7 @@ def schedule_build(delay: float = 1.0) -> None:
 
 @app.on_event("startup")
 def _startup():
+    migrate_sources()
     threading.Thread(target=run_build, daemon=True).start()
 
 
@@ -253,67 +256,186 @@ def api_install_reloaded():
 
 
 # ---------- covers ----------
+# Une cover = un fichier source (data/sources/<clé>.*) et, pour chaque jeu choisi, un fichier au format
+# du jeu dans le mod (BGME/<JEU>/<ID>_<clé>.adx|hca), au volume de la musique d'origine et avec ses boucles.
 
 def source_file(key: str) -> Path | None:
     files = [p for p in SOURCES.glob(key + ".*") if p.suffix.lower() in AUDIO_EXT]
     return files[0] if files else None
 
 
-def built_file(cover: dict) -> Path:
-    return mod_dir() / "BGME" / cover["game"] / f"{project.file_stem(cover)}.{tools.FORMATS[cover['game']]['ext']}"
+def built_file(cover: dict, game: str) -> Path:
+    return mod_dir() / "BGME" / game / f"{project.file_stem(cover, game)}.{tools.FORMATS[game]['ext']}"
 
 
-def cover_view(c: dict, modes: dict) -> dict:
-    src = source_file(c["key"])
-    built = built_file(c)
-    return {**c, "source": src.name if src else "", "built": built.exists(),
-            "version": int(built.stat().st_mtime) if built.exists() else 0,
-            "user_mode": modes.get(c["key"], c.get("mode"))}
+def game_dir(game: str) -> Path | None:
+    """Dossier du jeu, d'après Reloaded-II (là où l'exe a été ajouté)."""
+    paths = reloaded_paths()
+    if not paths:
+        return None
+    _, cfg = _app_config(paths, game)
+    loc = (cfg or {}).get("AppLocation")
+    return Path(loc).parent if loc else None
 
 
-def convert_cover(key: str) -> dict:
+def migrate_sources() -> None:
+    """Après le passage au format multi-jeux : renomme les fichiers sources (P3R_Aria… → Aria…)."""
+    data = project.load()
+    for c in data["covers"]:
+        old = c.get("old_key")
+        if old and old != c["key"] and not source_file(c["key"]):
+            src = source_file(old)
+            if src:
+                src.rename(src.with_name(c["key"] + src.suffix))
+
+
+def parse_loop(text: str) -> tuple[float, float] | str | None:
+    """« 1:05.2-2:48 » ou « 65.2-168 » (secondes) → (65.2, 168.0) ; « non » → "non" ; vide → None (auto)."""
+    text = (text or "").strip().lower().replace(",", ".")
+    if not text:
+        return None
+    if text in ("non", "no", "0"):
+        return "non"
+
+    def sec(v: str) -> float:
+        parts = [float(p) for p in v.strip().split(":")]
+        return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
+    try:
+        a, b = text.split("-", 1)
+        a, b = sec(a), sec(b)
+    except ValueError:
+        raise HTTPException(400, "Boucle : écris « début-fin » en secondes ou minutes (ex. 1:05-2:48), ou « non ».")
+    if b <= a:
+        raise HTTPException(400, "Boucle : la fin doit être après le début.")
+    return a, b
+
+
+def target_lufs(game: str, g: dict) -> tuple[float, bool]:
+    """Volume visé : celui des musiques d'origine remplacées (moyenne), sinon la référence du jeu."""
+    paths = reloaded_paths()
+    tracks = {t["cue_id"]: t for t in project.music(game, paths["mods"] if paths else None)}
+    values = []
+    for cue in g["targets"]:
+        if cue in tracks:
+            v = originals.measure_track(game, game_dir(game), tracks[cue], CACHE / "loudness.json")
+            if v is not None:
+                values.append(v)
+    if values:
+        return round(sum(values) / len(values), 1), True
+    return originals.DEFAULT_LUFS[game], False
+
+
+def convert_cover(key: str, games: list[str] | None = None) -> dict:
+    """Prépare la cover (silences, boucle, volume) puis l'encode pour chaque jeu."""
     data = project.load()
     c = project.find(data, key)
     src = source_file(key)
     if not c or not src:
         raise HTTPException(404, "Pas de fichier source pour cette cover.")
-    dst = built_file(c)
-    for old in dst.parent.glob(f"{c['cue_id']}_*"):
-        old.unlink()
-    duration = tools.convert(src, c["game"], dst, c.get("loop", ""))
+    master = CACHE / "master" / f"{key}.wav"
+    stamp = f"{src.name}:{int(src.stat().st_mtime)}"
+    if not master.exists() or c.get("master") != stamp:
+        c["duration"] = round(tools.master(src, master), 1)
+        c["lufs"] = round(tools.loudness(master), 1)
+        c["master"] = stamp
+        c.pop("loop_auto", None)
+
+    manual = parse_loop(c.get("loop", ""))
+    if manual is None:
+        if not c.get("loop_auto"):
+            c["loop_auto"] = looper.find_loop(master)
+        loop = (c["loop_auto"]["start"], c["loop_auto"]["end"])
+    elif manual == "non":
+        loop = None
+    else:
+        loop = (manual[0], min(manual[1], c["duration"]))
+    c["loop_used"] = list(loop) if loop else None
+
+    for game in games or list(c["games"]):
+        g = c["games"][game]
+        lufs, measured = target_lufs(game, g)
+        g["target_lufs"], g["measured"] = lufs, measured
+        dst = built_file(c, game)
+        for old in dst.parent.glob(f"{g['cue_id']}_*"):
+            old.unlink()
+        tools.convert(master, game, dst, lufs - c["lufs"], loop)
+        shutil.rmtree(CACHE / "play" / f"{key}_{game}", ignore_errors=True)
+
     with _lock:
-        data = project.load()
-        project.find(data, key)["duration"] = round(duration, 1)
-        project.save(data)
-    shutil.rmtree(CACHE / key, ignore_errors=True)
+        fresh = project.load()
+        cur = project.find(fresh, key)
+        if cur:
+            for k in ("duration", "lufs", "master", "loop_auto", "loop_used"):
+                if k in c:
+                    cur[k] = c[k]
+                else:
+                    cur.pop(k, None)
+            for game in c["games"]:
+                if game in cur["games"]:
+                    for k in ("target_lufs", "measured"):
+                        if k in c["games"][game]:
+                            cur["games"][game][k] = c["games"][game][k]
+            project.save(fresh)
     schedule_build()
     return cover_view(project.find(project.load(), key), user_modes())
 
 
+def cover_view(c: dict, modes: dict) -> dict:
+    src = source_file(c["key"])
+    games = {}
+    for game, g in c["games"].items():
+        built = built_file(c, game)
+        opt = project.option(game, c["key"])
+        games[game] = {**g, "option": opt, "built": built.exists(),
+                       "version": int(built.stat().st_mtime) if built.exists() else 0,
+                       "user_mode": modes.get(opt, g.get("mode"))}
+    return {**{k: v for k, v in c.items() if k != "old_key"}, "games": games, "source": src.name if src else ""}
+
+
+class GameTargets(BaseModel):
+    targets: list[int]
+    target_names: list[str] = []
+
+
 class CoverIn(BaseModel):
-    game: str | None = None
     title: str | None = None
-    targets: list[int] | None = None
-    target_names: list[str] | None = None
-    mode: str | None = None
+    games: dict[str, GameTargets] | None = None
     loop: str | None = None
     description: str | None = None
 
 
+def _apply_games(data: dict, c: dict, games: dict[str, GameTargets]) -> tuple[list[str], list[str]]:
+    """Met à jour les jeux d'une cover. Renvoie (jeux ajoutés, jeux retirés)."""
+    for game, gt in games.items():
+        if game not in project.GAMES:
+            raise HTTPException(400, f"Jeu inconnu : {game}.")
+        if not gt.targets:
+            raise HTTPException(400, f"{project.GAMES[game]['name']} : choisis au moins une musique à remplacer.")
+    added = [g for g in games if g not in c["games"]]
+    removed = [g for g in c["games"] if g not in games]
+    for game in removed:
+        del c["games"][game]
+    for game, gt in games.items():
+        if game in c["games"]:
+            c["games"][game].update(targets=gt.targets, target_names=gt.target_names)
+        else:
+            c["games"][game] = {"cue_id": project.next_cue(data, game), "targets": gt.targets,
+                                "target_names": gt.target_names, "mode": "Remplacer"}
+    return added, removed
+
+
 @app.post("/api/covers")
 def add_cover(body: CoverIn):
-    if body.game not in project.GAMES:
-        raise HTTPException(400, "Choisis un jeu.")
     if not (body.title or "").strip():
         raise HTTPException(400, "Donne un nom à la cover.")
-    if not body.targets:
-        raise HTTPException(400, "Choisis la musique du jeu qu'elle remplace.")
+    if not body.games:
+        raise HTTPException(400, "Choisis au moins un jeu et la musique qu'elle remplace.")
+    parse_loop(body.loop or "")
     with _lock:
         data = project.load()
-        c = {"key": project.make_key(data, body.game, body.title), "game": body.game, "title": body.title.strip(),
-             "cue_id": project.next_cue(data, body.game), "targets": body.targets,
-             "target_names": body.target_names or [], "mode": body.mode if body.mode in project.MODES else "Remplacer",
-             "loop": (body.loop or "").strip()}
+        c = {"key": project.make_key(data, body.title), "title": body.title.strip(), "games": {},
+             "loop": (body.loop or "").strip(), "description": (body.description or "").strip()}
+        _apply_games(data, c, body.games)
         data["covers"].append(c)
         project.save(data)
     schedule_build()
@@ -322,23 +444,54 @@ def add_cover(body: CoverIn):
 
 @app.patch("/api/covers/{key}")
 def edit_cover(key: str, body: CoverIn):
+    added, removed = [], []
     with _lock:
         data = project.load()
         c = project.find(data, key)
         if not c:
             raise HTTPException(404, "Cover introuvable.")
-        changes = {k: v for k, v in body.model_dump().items() if v is not None and k != "game"}
-        if "mode" in changes and changes["mode"] not in project.MODES:
-            raise HTTPException(400, "Mode inconnu.")
-        if "targets" in changes and not changes["targets"]:
-            raise HTTPException(400, "Choisis au moins une musique à remplacer.")
-        loop_changed = "loop" in changes and changes["loop"] != c.get("loop", "")
-        c.update(changes)
+        if body.loop is not None:
+            parse_loop(body.loop)
+        loop_changed = body.loop is not None and body.loop.strip() != c.get("loop", "")
+        if body.title is not None and body.title.strip():
+            c["title"] = body.title.strip()
+        if body.description is not None:
+            c["description"] = body.description.strip()
+        if body.loop is not None:
+            c["loop"] = body.loop.strip()
+        if body.games is not None:
+            if not body.games:
+                raise HTTPException(400, "Garde au moins un jeu.")
+            old_files = {g: built_file(c, g) for g in c["games"]}
+            added, removed = _apply_games(data, c, body.games)
         project.save(data)
-    if "mode" in changes:
-        write_user_mode(key, changes["mode"])
-    if loop_changed and source_file(key):
-        return convert_cover(key)
+    for game in removed:
+        if old_files[game].exists():
+            old_files[game].unlink()
+        write_user_mode(project.option(game, key), None)
+    if source_file(key) and (loop_changed or added):
+        return convert_cover(key, None if loop_changed else added)
+    schedule_build()
+    return cover_view(c, user_modes())
+
+
+class ModeIn(BaseModel):
+    game: str
+    mode: str
+
+
+@app.post("/api/covers/{key}/mode")
+def set_mode(key: str, body: ModeIn):
+    if body.mode not in project.MODES:
+        raise HTTPException(400, "Mode inconnu.")
+    with _lock:
+        data = project.load()
+        c = project.find(data, key)
+        if not c or body.game not in c["games"]:
+            raise HTTPException(404, "Cover introuvable pour ce jeu.")
+        c["games"][body.game]["mode"] = body.mode
+        project.save(data)
+    write_user_mode(project.option(body.game, key), body.mode)
     schedule_build()
     return cover_view(c, user_modes())
 
@@ -352,14 +505,15 @@ def delete_cover(key: str):
             raise HTTPException(404, "Cover introuvable.")
         data["covers"].remove(c)
         project.save(data)
-    if built_file(c).exists():
-        built_file(c).unlink()
+    for game in c["games"]:
+        if built_file(c, game).exists():
+            built_file(c, game).unlink()
+        write_user_mode(project.option(game, key), None)
     src = source_file(key)
     if src:
         trash = DATA / "corbeille"
         trash.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(trash / f"{time.strftime('%Y%m%d_%H%M%S')}_{src.name}"))
-    write_user_mode(key, None)
     schedule_build()
     return {"ok": True}
 
@@ -384,23 +538,42 @@ def reconvert(key: str):
     return convert_cover(key)
 
 
-@app.get("/api/covers/{key}/play")
-def play_cover(key: str):
-    c = project.find(project.load(), key)
-    if not c or not built_file(c).exists():
-        raise HTTPException(404, "Cette cover n'a pas encore de fichier audio.")
-    built = built_file(c)
-    wav = CACHE / key / f"{int(built.stat().st_mtime)}.wav"
+def _decoded(c: dict, game: str) -> Path:
+    built = built_file(c, game)
+    if not built.exists():
+        raise HTTPException(404, "Cette cover n'a pas encore de fichier audio pour ce jeu.")
+    wav = CACHE / "play" / f"{c['key']}_{game}" / f"{int(built.stat().st_mtime)}.wav"
     if not wav.exists():
         shutil.rmtree(wav.parent, ignore_errors=True)
         tools.decode(built, wav)
-    return FileResponse(wav, media_type="audio/wav", headers=NO_CACHE)
+    return wav
+
+
+@app.get("/api/covers/{key}/play")
+def play_cover(key: str, game: str):
+    c = project.find(project.load(), key)
+    if not c or game not in c["games"]:
+        raise HTTPException(404, "Cover introuvable.")
+    return FileResponse(_decoded(c, game), media_type="audio/wav", headers=NO_CACHE)
+
+
+@app.get("/api/covers/{key}/junction")
+def play_junction(key: str, game: str):
+    """Les secondes avant la fin de boucle puis le début de boucle : ce qu'on entend quand la musique se répète."""
+    c = project.find(project.load(), key)
+    if not c or game not in c["games"] or not c.get("loop_used"):
+        raise HTTPException(404, "Pas de boucle pour cette cover.")
+    wav = _decoded(c, game)
+    out = wav.with_name(wav.stem + "_jonction.wav")
+    if not out.exists():
+        tools.loop_preview(wav, tuple(c["loop_used"]), out)
+    return FileResponse(out, media_type="audio/wav", headers=NO_CACHE)
 
 
 @app.post("/api/covers/{key}/reveal")
 def reveal(key: str):
     c = project.find(project.load(), key)
-    f = (source_file(key) or (built_file(c) if c else None))
+    f = source_file(key) or next((built_file(c, g) for g in (c or {}).get("games", {})), None)
     if not f or not f.exists():
         raise HTTPException(404, "Pas encore de fichier.")
     subprocess.Popen(["explorer", "/select,", str(f)])
@@ -413,6 +586,13 @@ def music(game: str):
         raise HTTPException(404, "Jeu inconnu.")
     paths = reloaded_paths()
     return project.music(game, paths["mods"] if paths else None)
+
+
+@app.get("/api/music-match")
+def music_match(name: str):
+    """La même musique dans les autres jeux (pour proposer d'y mettre la cover aussi)."""
+    paths = reloaded_paths()
+    return project.same_music(name, paths["mods"] if paths else None)
 
 
 # ---------- projet, build, publication ----------
@@ -452,7 +632,7 @@ def api_publish(body: ModIn):
     if res["status"] == "error":
         raise HTTPException(500, res["message"])
     data = project.load()
-    missing = [c["title"] for c in data["covers"] if not built_file(c).exists()]
+    missing = [c["title"] for c in data["covers"] if not all(built_file(c, g).exists() for g in c["games"])]
     out = modbuild.publish(data, mod_dir(), PUBLISH)
     out["missing"] = missing
     return out

@@ -887,3 +887,18 @@ a.icon-btn { text-decoration: none; }
 }
 .rl-done { color: var(--ok); background: var(--ok-soft); border-radius: 8px; padding: 9px 12px; margin: 0 0 12px; }
 .publish-res { margin-top: 6px; }
+.cover-row { min-height: 64px; }
+.cover-row .c-cover b { display: flex; align-items: center; gap: 6px; }
+.tag-sm { font-size: 10.5px; padding: 2px 5px; }
+.c-meta { display: flex; gap: 12px; align-items: center; color: var(--faint) !important; }
+.c-meta span, .link-sm { display: inline-flex; align-items: center; gap: 4px; }
+.link-sm { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.link-sm:hover { text-decoration: underline; }
+.game-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.game-tab { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--muted); border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.game-tab.has { color: var(--text); }
+.game-tab.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.game-tab .count { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.suggest-games { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 12.5px; color: var(--muted); }
+.chip-add { border-style: dashed; background: none; }
+.dialog-actions .small { margin-right: auto; font-size: 12.5px; }
