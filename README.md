@@ -3,7 +3,7 @@
 Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)** et **Persona 3 Reload** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
-- le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio (ou on la télécharge depuis YouTube), on choisit ce qu'elle remplace, et le mod est prêt à tester et à publier ;
+- le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio, on choisit ce qu'elle remplace, et le mod est prêt à tester et à partager ;
 - le **code du mod** (`mod/`), une petite DLL qui branche les covers sur BGME Framework.
 
 ## Pour les joueurs
