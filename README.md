@@ -1,5 +1,7 @@
 # MegaTraducteur FR – Covers Persona
 
+<img src="mod/Preview.png" width="260" alt="MegaTraducteur FR – Covers Persona">
+
 Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload** et **Persona 3 Portable** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
@@ -45,7 +47,7 @@ Le mod se met à jour tout seul après chaque changement. Il est rangé dans `da
 
 Bouton **Exporter** : vérifier le nom, la version (à augmenter à chaque nouvelle version), les crédits, puis **Créer le zip**. Le zip (dans `data/publish/`) a le format attendu par Reloaded-II : on l'installe en le glissant dans sa fenêtre. Les dépendances (Ryo, BGME) sont indiquées dans le mod, Reloaded-II les télécharge.
 
-Pour changer l'image du mod : mettre un `Preview.png` dans `data/`.
+Image du mod : `mod/Preview.png` (pour en essayer une autre sans toucher au dépôt : mettre un `Preview.png` dans `data/`).
 
 ## Comment ça marche
 
