@@ -902,3 +902,11 @@ a.icon-btn { text-decoration: none; }
 .suggest-games { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 12.5px; color: var(--muted); }
 .chip-add { border-style: dashed; background: none; }
 .dialog-actions .small { margin-right: auto; font-size: 12.5px; }
+.movie-list { height: 190px; }
+.music.movie { grid-template-columns: 18px 24px minmax(0, 1fr) minmax(0, 0.8fr) 92px; cursor: default; }
+.music.movie .music-name { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.music.movie .music-check { border: 1.5px solid var(--border-strong); background: none; padding: 0; cursor: pointer; }
+.music.movie.is-on .music-check { background: var(--accent); border-color: var(--accent); }
+.play-sm { width: 22px; height: 22px; }
+.offset { width: 92px; height: 26px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); padding: 0 6px; font: inherit; font-size: 12px; }
+.c-meta .warn { color: var(--sg); }

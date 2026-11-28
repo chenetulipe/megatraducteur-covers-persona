@@ -34,6 +34,7 @@ Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, VG
 - **Volume** : la cover est calée sur le volume de la musique d'origine qu'elle remplace, lue directement dans les fichiers du jeu (P5R, P4G, P3P ; rien n'est modifié). Pour P3R, dont la musique est dans les archives Unreal, un volume de référence est utilisé.
 - **Remplace / Aléatoire / Désactivée** : c'est le réglage par défaut du mod, et il est appliqué tout de suite dans Reloaded-II, même jeu lancé.
 - Si deux covers remplacent la même musique, elles tournent au hasard entre elles.
+- **Openings (vidéos)** : dans la fenêtre d'une cover, partie « Opening », on coche la vidéo du jeu (▶ fait écouter sa bande-son d'origine pour la trouver ; celles de P3P sont repérées d'office). L'outil remplace uniquement la bande-son de la vidéo : la cover est calée toute seule sur la chanson d'origine (ou décalée à la main, en secondes), au même volume, encodée comme l'original (ADX pour P3P, HCA stéréo pour P4G, HCA 5.1 pour P5R, toutes les pistes de langue). L'image n'est pas réencodée : elle reste identique octet pour octet. Pour une vidéo, le choix Remplace / Aléatoire / Désactivée est pris en compte au lancement du jeu (Aléatoire : tirage à chaque lancement). P3R n'est pas encore géré : ses vidéos sont dans les archives Unreal.
 - **Boucle** : l'outil cherche tout seul un passage de la fin qui ressemble à un passage plus tôt, pour que la musique se répète sans coupure. Le lien « boucle 0:58 → 2:52 » fait écouter la jonction. Sans bon passage, toute la chanson boucle. On peut aussi donner les points à la main (`0:12-2:45`) ou `non`.
 
 Le mod se met à jour tout seul après chaque changement. Il est rangé dans `data/mod/` et relié au dossier `Mods` de Reloaded-II par un raccourci (jonction Windows) : pas de copie à faire.
@@ -56,6 +57,7 @@ Pour changer l'image du mod : mettre un `Preview.png` dans `data/`.
     music = random_song([471, 18501])
   end
   ```
+- Openings : la vidéo refaite est rangée dans `Openings/<JEU>/<chemin dans l'archive du jeu>`. Au lancement, la DLL la substitue à celle du jeu via CriFs (fourni avec BGME Framework), si l'option de la cover l'autorise. Le remplacement de la bande-son (`server/usm.py`) recopie la vidéo bloc par bloc et ne change que les blocs audio, au même rythme.
 - Les options de la page « Configurer le mod » sont générées à partir de `covers.json` (`mod/Generated/`), puis la DLL est compilée par l'outil.
 - Les ID des musiques d'origine viennent des listes de BGME Framework (`Reloaded-II/Mods/BGME.Framework/<jeu>_PC/music.yaml`).
 

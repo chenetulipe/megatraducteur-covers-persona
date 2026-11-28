@@ -19,6 +19,7 @@ import deps
 import detect
 import looper
 import modbuild
+import openings
 import originals
 import project
 import tools
@@ -268,6 +269,23 @@ def built_file(cover: dict, game: str) -> Path:
     return mod_dir() / "BGME" / game / f"{project.file_stem(cover, game)}.{tools.FORMATS[game]['ext']}"
 
 
+def movie_file(game: str, path: str) -> Path:
+    """Vidéo refaite, rangée dans le mod : Openings/<JEU>/<chemin dans l'archive du jeu>."""
+    return mod_dir() / "Openings" / game / Path(path)
+
+
+def cleanup_movies(key: str, game: str) -> None:
+    """Retire les vidéos qui ne sont plus utilisées par aucune cover."""
+    used = {(g, m["path"].lower()) for c in project.load()["covers"] for g, v in c["games"].items()
+            for m in v.get("movies", [])}
+    root = mod_dir() / "Openings" / game
+    if root.exists():
+        for f in root.rglob("*.*"):
+            rel = f.relative_to(root).as_posix().lower()
+            if (game, rel) not in used:
+                f.unlink()
+
+
 def game_dir(game: str) -> Path | None:
     """Dossier du jeu, d'après Reloaded-II (là où l'exe a été ajouté)."""
     paths = reloaded_paths()
@@ -353,13 +371,19 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
 
     for game in games or list(c["games"]):
         g = c["games"][game]
-        lufs, measured = target_lufs(game, g)
-        g["target_lufs"], g["measured"] = lufs, measured
         dst = built_file(c, game)
         for old in dst.parent.glob(f"{g['cue_id']}_*"):
             old.unlink()
-        tools.convert(master, game, dst, lufs - c["lufs"], loop)
+        if g.get("targets"):
+            lufs, measured = target_lufs(game, g)
+            g["target_lufs"], g["measured"] = lufs, measured
+            tools.convert(master, game, dst, lufs - c["lufs"], loop)
         shutil.rmtree(CACHE / "play" / f"{key}_{game}", ignore_errors=True)
+        for m in g.get("movies", []):
+            data_movie = openings.read_movie(game, game_dir(game), m["path"])
+            res = openings.build(master, c["lufs"], data_movie, m.get("offset"), movie_file(game, m["path"]))
+            m.update(result=res)
+            shutil.rmtree(CACHE / "movie" / f"{key}_{game}", ignore_errors=True)
 
     with _lock:
         fresh = project.load()
@@ -372,7 +396,7 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
                     cur.pop(k, None)
             for game in c["games"]:
                 if game in cur["games"]:
-                    for k in ("target_lufs", "measured"):
+                    for k in ("target_lufs", "measured", "movies"):
                         if k in c["games"][game]:
                             cur["games"][game][k] = c["games"][game][k]
             project.save(fresh)
@@ -386,15 +410,27 @@ def cover_view(c: dict, modes: dict) -> dict:
     for game, g in c["games"].items():
         built = built_file(c, game)
         opt = project.option(game, c["key"])
-        games[game] = {**g, "option": opt, "built": built.exists(),
+        movies = []
+        for m in g.get("movies", []):
+            f = movie_file(game, m["path"])
+            movies.append({**m, "built": f.exists(), "version": int(f.stat().st_mtime) if f.exists() else 0})
+        music_ok = built.exists() or not g.get("targets")
+        games[game] = {**g, "movies": movies, "option": opt, "music_built": built.exists(),
+                       "built": music_ok and all(m["built"] for m in movies),
                        "version": int(built.stat().st_mtime) if built.exists() else 0,
                        "user_mode": modes.get(opt, g.get("mode"))}
     return {**{k: v for k, v in c.items() if k != "old_key"}, "games": games, "source": src.name if src else ""}
 
 
+class MovieIn(BaseModel):
+    path: str
+    offset: float | None = None
+
+
 class GameTargets(BaseModel):
-    targets: list[int]
+    targets: list[int] = []
     target_names: list[str] = []
+    movies: list[MovieIn] = []
 
 
 class CoverIn(BaseModel):
@@ -409,18 +445,26 @@ def _apply_games(data: dict, c: dict, games: dict[str, GameTargets]) -> tuple[li
     for game, gt in games.items():
         if game not in project.GAMES:
             raise HTTPException(400, f"Jeu inconnu : {game}.")
-        if not gt.targets:
-            raise HTTPException(400, f"{project.GAMES[game]['name']} : choisis au moins une musique à remplacer.")
+        if not gt.targets and not gt.movies:
+            raise HTTPException(400, f"{project.GAMES[game]['name']} : choisis au moins une musique ou une vidéo à remplacer.")
     added = [g for g in games if g not in c["games"]]
     removed = [g for g in c["games"] if g not in games]
     for game in removed:
         del c["games"][game]
     for game, gt in games.items():
+        old_movies = {m["path"]: m for m in c["games"].get(game, {}).get("movies", [])}
+        movies = []
+        for m in gt.movies:
+            prev = old_movies.get(m.path, {})
+            entry = {"path": m.path, "offset": m.offset}
+            if prev.get("result") and prev.get("offset") == m.offset:
+                entry["result"] = prev["result"]
+            movies.append(entry)
         if game in c["games"]:
-            c["games"][game].update(targets=gt.targets, target_names=gt.target_names)
+            c["games"][game].update(targets=gt.targets, target_names=gt.target_names, movies=movies)
         else:
             c["games"][game] = {"cue_id": project.next_cue(data, game), "targets": gt.targets,
-                                "target_names": gt.target_names, "mode": "Remplacer"}
+                                "target_names": gt.target_names, "movies": movies, "mode": "Remplacer"}
     return added, removed
 
 
@@ -459,18 +503,25 @@ def edit_cover(key: str, body: CoverIn):
             c["description"] = body.description.strip()
         if body.loop is not None:
             c["loop"] = body.loop.strip()
+        changed_games = []
         if body.games is not None:
             if not body.games:
                 raise HTTPException(400, "Garde au moins un jeu.")
             old_files = {g: built_file(c, g) for g in c["games"]}
+            before = {g: (v.get("targets"), [(m["path"], m.get("offset")) for m in v.get("movies", [])])
+                      for g, v in c["games"].items()}
             added, removed = _apply_games(data, c, body.games)
+            changed_games = [g for g, v in c["games"].items() if g in before and before[g] !=
+                             (v.get("targets"), [(m["path"], m.get("offset")) for m in v.get("movies", [])])]
         project.save(data)
     for game in removed:
         if old_files[game].exists():
             old_files[game].unlink()
         write_user_mode(project.option(game, key), None)
-    if source_file(key) and (loop_changed or added):
-        return convert_cover(key, None if loop_changed else added)
+    for game in removed + changed_games:
+        cleanup_movies(key, game)
+    if source_file(key) and (loop_changed or added or changed_games):
+        return convert_cover(key, None if loop_changed else added + changed_games)
     schedule_build()
     return cover_view(c, user_modes())
 
@@ -508,6 +559,8 @@ def delete_cover(key: str):
     for game in c["games"]:
         if built_file(c, game).exists():
             built_file(c, game).unlink()
+        for m in c["games"][game].get("movies", []):
+            movie_file(game, m["path"]).unlink(missing_ok=True)
         write_user_mode(project.option(game, key), None)
     src = source_file(key)
     if src:
@@ -588,6 +641,39 @@ def music(game: str):
     return project.music(game, paths["mods"] if paths else None)
 
 
+@app.get("/api/movies/{game}")
+def movies(game: str):
+    """Vidéos du jeu (pour choisir l'opening)."""
+    if game not in openings.CPKS:
+        return []
+    return openings.list_movies(game, game_dir(game), CACHE / "movies.json")
+
+
+@app.get("/api/movies/{game}/original")
+def movie_original(game: str, path: str):
+    """Bande-son d'origine d'une vidéo, pour l'écouter."""
+    if game not in openings.CPKS or not game_dir(game):
+        raise HTTPException(404, "Vidéos introuvables pour ce jeu.")
+    wav = CACHE / "movie_orig" / game / (path.replace("/", "_") + ".wav")
+    if not wav.exists():
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        openings.original_audio_wav(openings.read_movie(game, game_dir(game), path), wav)
+    return FileResponse(wav, media_type="audio/wav")
+
+
+@app.get("/api/covers/{key}/movie")
+def movie_cover(key: str, game: str, path: str):
+    """Bande-son de la vidéo refaite avec la cover."""
+    f = movie_file(game, path)
+    if not f.exists():
+        raise HTTPException(404, "Vidéo pas encore faite.")
+    wav = CACHE / "movie" / f"{key}_{game}" / (path.replace("/", "_") + f"_{int(f.stat().st_mtime)}.wav")
+    if not wav.exists():
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        openings.original_audio_wav(f.read_bytes(), wav)
+    return FileResponse(wav, media_type="audio/wav", headers=NO_CACHE)
+
+
 @app.get("/api/music-match")
 def music_match(name: str):
     """La même musique dans les autres jeux (pour proposer d'y mettre la cover aussi)."""
@@ -632,7 +718,7 @@ def api_publish(body: ModIn):
     if res["status"] == "error":
         raise HTTPException(500, res["message"])
     data = project.load()
-    missing = [c["title"] for c in data["covers"] if not all(built_file(c, g).exists() for g in c["games"])]
+    missing = [c["title"] for c in data["covers"] if not all(cover_view(c, {})["games"][g]["built"] for g in c["games"])]
     out = modbuild.publish(data, mod_dir(), PUBLISH)
     out["missing"] = missing
     return out

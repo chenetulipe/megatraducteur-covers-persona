@@ -39,3 +39,4 @@ export const Youtube = (p) => <Svg {...p}><rect x="1.8" y="3.6" width="12.4" hei
 export const Package = (p) => <Svg {...p}><path d="M8 1.9 13.5 4.8v6.4L8 14.1 2.5 11.2V4.8Z" /><path d="M2.5 4.8 8 7.7l5.5-2.9M8 7.7v6.4" /></Svg>
 export const Loop = (p) => <Svg {...p}><path d="M3 7.5V7a3 3 0 0 1 3-3h7M11 2l2 2-2 2M13 8.5V9a3 3 0 0 1-3 3H3M5 14l-2-2 2-2" /></Svg>
 export const Volume = (p) => <Svg {...p}><path d="M2.5 6.2h2.3L8 3.5v9L4.8 9.8H2.5Z" /><path d="M10.6 5.8a3 3 0 0 1 0 4.4M12.4 4a5.5 5.5 0 0 1 0 8" /></Svg>
+export const Film = (p) => <Svg {...p}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M5 3v10M11 3v10M2 6h3M2 10h3M11 6h3M11 10h3" /></Svg>

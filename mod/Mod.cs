@@ -1,13 +1,16 @@
 ﻿using System.Text;
 using System.Text.Json;
 using BGME.Framework.Interfaces;
+using CriFs.V2.Hook.Interfaces;
 using Reloaded.Mod.Interfaces;
 using megatraducteur.covers.Template;
 using megatraducteur.covers.Configuration;
 
 namespace megatraducteur.covers;
 
-public record Cover(string Key, string Game, int CueId, int[] Targets);
+public record Movie(string Bind, string File);
+
+public record Cover(string Key, string Game, int CueId, int[] Targets, Movie[]? Movies);
 
 /// <summary>
 /// Les fichiers audio sont dans BGME/&lt;jeu&gt;/ : BGME Framework les charge comme nouvelles pistes (via Ryo).
@@ -53,6 +56,8 @@ public class Mod : ModBase
             return;
         }
 
+        BindMovies();
+
         _modLoader.GetController<IBgmeApi>().TryGetTarget(out _bgme);
         if (_bgme == null)
         {
@@ -61,6 +66,61 @@ public class Mod : ModBase
         }
 
         Apply();
+    }
+
+    /// <summary>
+    /// Openings : la vidéo refaite (bande-son = cover) remplace celle du jeu via CriFs.
+    /// Pris en compte au lancement : « Aléatoire » tire au sort une fois par lancement.
+    /// </summary>
+    private void BindMovies()
+    {
+        var chosen = new List<Movie>();
+        foreach (var cover in _covers.Where(c => c.Game == _game && c.Movies is { Length: > 0 }))
+        {
+            var mode = _configuration.GetMode(cover.Key);
+            if (mode == CoverMode.Desactivee) continue;
+            if (mode == CoverMode.Aleatoire && Random.Shared.Next(2) == 0)
+            {
+                Log($"{cover.Key} : vidéo d'origine pour ce lancement (aléatoire).");
+                continue;
+            }
+            foreach (var movie in cover.Movies!)
+            {
+                var file = Path.Join(_modDir, movie.File);
+                if (File.Exists(file)) chosen.Add(movie with { File = file });
+                else Log($"{cover.Key} : vidéo absente ({movie.File}).");
+            }
+        }
+        if (chosen.Count > 0) BindWithCriFs(chosen);
+    }
+
+    // À part : CriFs n'est chargé que dans les jeux CRI (pas P3R), ce code ne doit pas être compilé ailleurs.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void BindWithCriFs(List<Movie> chosen)
+    {
+        _modLoader.GetController<ICriFsRedirectorApi>().TryGetTarget(out var criFs);
+        if (criFs == null)
+        {
+            Log("CriFs introuvable : les openings ne seront pas remplacés (active BGME Framework pour ce jeu).");
+            return;
+        }
+
+        criFs.AddBindCallback(context =>
+        {
+            foreach (var movie in chosen)
+            {
+                context.RelativePathToFileMap[movie.Bind] = new()
+                {
+                    new()
+                    {
+                        FullPath = movie.File,
+                        LastWriteTime = File.GetLastWriteTimeUtc(movie.File),
+                        ModId = _modConfig.ModId,
+                    },
+                };
+                Log($"Opening remplacé : {movie.Bind}");
+            }
+        });
     }
 
     private void Apply()
@@ -81,7 +141,7 @@ public class Mod : ModBase
         var sb = new StringBuilder($"// MegaTraducteur FR - {game}\n");
 
         var active = _covers
-            .Where(c => c.Game == game)
+            .Where(c => c.Game == game && c.Targets.Length > 0)
             .Select(c => (Cover: c, Mode: _configuration.GetMode(c.Key)))
             .Where(x => x.Mode != CoverMode.Desactivee)
             .Where(x =>

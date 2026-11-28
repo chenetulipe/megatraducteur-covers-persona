@@ -21,6 +21,9 @@ GITHUB_DEPS = {
                                  "ReleaseMetadataName": "Sewer56.Update.ReleaseMetadata.json"},
     "Ryo.Reloaded": {"Config": {"UserName": "RyoTune", "RepositoryName": "Ryo", "UseReleaseTag": False, "AssetFileName": "Mod.zip"},
                      "ReleaseMetadataName": "Ryo.Reloaded.ReleaseMetadata.json"},
+    "crifs.v2.hook": {"Config": {"UserName": "Sewer56", "RepositoryName": "CriFs.V2.Hook.ReloadedII", "UseReleaseTag": False,
+                                 "AssetFileName": "Mod.zip"},
+                      "ReleaseMetadataName": "CriFs.V2.Hook.ReleaseMetadata.json"},
 }
 for _id in ("BGME.Framework", "BGME.Framework.API", "BGME.Framework.P3R"):
     GITHUB_DEPS[_id] = {"Config": {"UserName": "RyoTune", "RepositoryName": "BGME", "UseReleaseTag": False, "AssetFileName": "Mod.zip"},
@@ -43,6 +46,8 @@ def config_source(data: dict) -> str:
             desc = c.get("description") or f"Cover FR de {c['title']}."
             if g.get("target_names"):
                 desc += f" Remplace : {', '.join(g['target_names'])}."
+            if g.get("movies"):
+                desc += " Bande-son de la vidéo d'opening remplacée (pris en compte au lancement du jeu)."
             lines += [f'    [Category("{_cs(project.GAMES[game]["name"])}")]',
                       f'    [DisplayName("{_cs(c["title"])}")]',
                       f'    [Description("{_cs(desc)}")]',
@@ -72,7 +77,7 @@ def mod_config(data: dict) -> dict:
         "PluginData": plugin,
         "IsUniversalMod": False,
         "ModDependencies": ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"],
-        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R"],
+        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook"],
         "SupportedAppId": [g["exe"] for g in project.GAMES.values()],
         "ProjectUrl": m.get("youtube") or "",
     }
@@ -114,7 +119,9 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
         if f.suffix in (".dll", ".json") and f.name != "megatraducteur.covers.runtimeconfig.json":
             shutil.copy2(f, mod_dir / f.name)
     (mod_dir / "ModConfig.json").write_text(json.dumps(mod_config(data), indent=2, ensure_ascii=False), "utf-8")
-    runtime = [{"key": project.option(game, c["key"]), "game": game, "cueId": g["cue_id"], "targets": g["targets"]}
+    runtime = [{"key": project.option(game, c["key"]), "game": game, "cueId": g["cue_id"], "targets": g["targets"],
+                "movies": [{"bind": "R2\\" + m["path"].replace("/", "\\"), "file": f"Openings/{game}/{m['path']}"}
+                           for m in g.get("movies", [])]}
                for c in data["covers"] for game, g in c["games"].items()]
     (mod_dir / "covers.json").write_text(json.dumps(runtime, indent=2), "utf-8")
     preview = ROOT / "data" / "Preview.png"
