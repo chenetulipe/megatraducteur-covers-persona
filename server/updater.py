@@ -14,7 +14,7 @@ REPO = "chenetulipe/megatraducteur-covers-persona"
 ROOT = Path(__file__).resolve().parent.parent
 VERSION_FILE = ROOT / "VERSION"
 # Ce qui appartient à l'utilisateur et ne doit jamais être écrasé
-KEEP = {"data", "tools", ".git", "covers.json"}
+KEEP = {"data", "tools", ".git", "covers.json", "sources"}
 
 _cache = {"at": 0.0, "value": None}
 

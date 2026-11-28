@@ -27,7 +27,7 @@ import updater
 
 ROOT = tools.ROOT
 DATA = Path(os.environ["COVERS_DATA"]) if os.environ.get("COVERS_DATA") else ROOT / "data"
-SOURCES = DATA / "sources"
+SOURCES = Path(os.environ["COVERS_SOURCES"]) if os.environ.get("COVERS_SOURCES") else ROOT / "sources"  # suivi par git
 CACHE = DATA / "cache"
 BUILD = DATA / "build"
 PUBLISH = DATA / "publish"
@@ -97,10 +97,25 @@ def schedule_build(delay: float = 1.0) -> None:
     _build_timer.start()
 
 
+def prepare() -> None:
+    """Au lancement : construit le mod, puis encode les covers dont le mod n'a pas encore l'audio
+    (dépôt tout juste cloné, nouvelle cover ajoutée sur un autre PC…)."""
+    run_build()
+    for c in project.load()["covers"]:
+        if not source_file(c["key"]):
+            continue
+        view = cover_view(c, {})
+        if not all(g["built"] for g in view["games"].values()):
+            try:
+                convert_cover(c["key"])
+            except Exception as e:
+                print(f"  {c['title']} : conversion impossible ({e})", flush=True)
+
+
 @app.on_event("startup")
 def _startup():
     migrate_sources()
-    threading.Thread(target=run_build, daemon=True).start()
+    threading.Thread(target=prepare, daemon=True).start()
 
 
 # ---------- Reloaded-II ----------
@@ -297,7 +312,16 @@ def game_dir(game: str) -> Path | None:
 
 
 def migrate_sources() -> None:
-    """Après le passage au format multi-jeux : renomme les fichiers sources (P3R_Aria… → Aria…)."""
+    """Range les fichiers sources au bon endroit : ancien dossier data/sources → sources/ (suivi par git),
+    puis anciens noms (P3R_Aria… → Aria…) après le passage au format multi-jeux."""
+    old_dir = DATA / "sources"
+    if old_dir.exists() and old_dir != SOURCES:
+        SOURCES.mkdir(parents=True, exist_ok=True)
+        for f in old_dir.iterdir():
+            if f.is_file() and not (SOURCES / f.name).exists():
+                shutil.move(str(f), str(SOURCES / f.name))
+        if not any(old_dir.iterdir()):
+            old_dir.rmdir()
     data = project.load()
     for c in data["covers"]:
         old = c.get("old_key")

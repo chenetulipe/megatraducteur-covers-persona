@@ -51,7 +51,7 @@ Image du mod : `mod/Preview.png` (pour en essayer une autre sans toucher au dép
 
 ## Comment ça marche
 
-- `covers.json` décrit le mod et les covers. Les fichiers audio restent hors de git (`data/`).
+- `covers.json` décrit le mod et les covers. Les fichiers audio des covers sont dans `sources/` (suivi par git) : au lancement, l'outil refait tout seul les fichiers du jeu qui manquent (après un clone par exemple).
 - Chaque cover devient une **nouvelle piste** par jeu (ID 18501, 18502…), rangée dans `BGME/<jeu>/` du mod. L'option Reloaded-II s'appelle `<JEU>_<Cover>` (ex. `P3P_AriaOfTheSoul`). BGME Framework la charge via Ryo : rien n'est écrasé dans le jeu.
 - La DLL lit la config Reloaded-II et envoie à BGME un script de musique, par exemple :
   ```
