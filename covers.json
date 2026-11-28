@@ -1,0 +1,110 @@
+{
+  "mod": {
+    "id": "megatraducteur.covers",
+    "name": "MegaTraducteur FR - Covers Persona",
+    "author": "MegaTraducteur FR",
+    "version": "1.0.0",
+    "description": "Les covers françaises de MegaTraducteur FR dans Persona 5 Royal, Persona 4 Golden et Persona 3 Reload.",
+    "youtube": "https://www.youtube.com/@MegaTraducteurFR",
+    "gamebanana": "",
+    "credits": ""
+  },
+  "covers": [
+    {
+      "key": "P5R_LifeWillChange",
+      "game": "P5R",
+      "title": "Life Will Change",
+      "cue_id": 18501,
+      "targets": [
+        471
+      ],
+      "target_names": [
+        "Life Will Change"
+      ],
+      "mode": "Remplacer",
+      "youtube": "https://www.youtube.com/watch?v=Z-zVLCdBzZA",
+      "loop": "",
+      "duration": 201.0
+    },
+    {
+      "key": "P4G_YourAffection",
+      "game": "P4G",
+      "title": "Your Affection",
+      "cue_id": 18501,
+      "targets": [
+        22
+      ],
+      "target_names": [
+        "Your Affection"
+      ],
+      "mode": "Remplacer",
+      "youtube": "https://www.youtube.com/watch?v=-Hx-kpe9po4",
+      "loop": "",
+      "duration": 87.4
+    },
+    {
+      "key": "P4G_YourAffectionMetal",
+      "game": "P4G",
+      "title": "Your Affection (Métal)",
+      "cue_id": 18502,
+      "targets": [
+        22
+      ],
+      "target_names": [
+        "Your Affection"
+      ],
+      "mode": "Desactivee",
+      "youtube": "https://www.youtube.com/watch?v=Fi5-e67IbnE",
+      "loop": "",
+      "duration": 126.9
+    },
+    {
+      "key": "P4G_SignsOfLove",
+      "game": "P4G",
+      "title": "Signs of Love",
+      "cue_id": 18503,
+      "targets": [
+        25
+      ],
+      "target_names": [
+        "Signs of Love"
+      ],
+      "mode": "Remplacer",
+      "youtube": "https://www.youtube.com/watch?v=MMhQiuX1hTs",
+      "loop": "",
+      "duration": 108.2
+    },
+    {
+      "key": "P3R_ItsGoingDownNow",
+      "game": "P3R",
+      "title": "It's Going Down Now",
+      "cue_id": 18501,
+      "targets": [
+        128
+      ],
+      "target_names": [
+        "It's Going Down Now"
+      ],
+      "mode": "Remplacer",
+      "youtube": "https://www.youtube.com/watch?v=IiZ_qvOOE_4",
+      "loop": "",
+      "duration": 180.8
+    },
+    {
+      "key": "P3R_AriaOfTheSoul",
+      "game": "P3R",
+      "title": "Aria of the Soul",
+      "cue_id": 18502,
+      "targets": [
+        54
+      ],
+      "target_names": [
+        "Aria of The Soul"
+      ],
+      "mode": "Remplacer",
+      "youtube": "https://www.youtube.com/watch?v=iONwHNysP48",
+      "loop": "",
+      "duration": 117.6
+    }
+  ]
+}

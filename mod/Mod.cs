@@ -1,0 +1,134 @@
+﻿using System.Text;
+using System.Text.Json;
+using BGME.Framework.Interfaces;
+using Reloaded.Mod.Interfaces;
+using megatraducteur.covers.Template;
+using megatraducteur.covers.Configuration;
+
+namespace megatraducteur.covers;
+
+public record Cover(string Key, string Game, int CueId, int[] Targets);
+
+/// <summary>
+/// Les fichiers audio sont dans BGME/&lt;jeu&gt;/ : BGME Framework les charge comme nouvelles pistes (via Ryo).
+/// Ce mod lit covers.json et envoie à BGME un script de musique selon la config :
+/// chaque piste d'origine visée est remplacée par la cover, ou tirée au hasard avec l'originale.
+/// </summary>
+public class Mod : ModBase
+{
+    private readonly IModLoader _modLoader;
+    private readonly ILogger _logger;
+    private readonly IModConfig _modConfig;
+    private Config _configuration;
+
+    private readonly IBgmeApi? _bgme;
+    private readonly string? _game;
+    private readonly string _modDir;
+    private readonly Cover[] _covers = [];
+    private Func<string>? _script;
+
+    public Mod(ModContext context)
+    {
+        _modLoader = context.ModLoader;
+        _logger = context.Logger;
+        _configuration = context.Configuration;
+        _modConfig = context.ModConfig;
+        _modDir = _modLoader.GetDirectoryForModId(_modConfig.ModId);
+
+        _game = DetectGame(_modLoader.GetAppConfig().AppId);
+        if (_game == null)
+        {
+            Log($"Jeu non pris en charge ({_modLoader.GetAppConfig().AppId}).");
+            return;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(Path.Join(_modDir, "covers.json"));
+            _covers = JsonSerializer.Deserialize<Cover[]>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+        }
+        catch (Exception e)
+        {
+            Log($"covers.json illisible : {e.Message}");
+            return;
+        }
+
+        _modLoader.GetController<IBgmeApi>().TryGetTarget(out _bgme);
+        if (_bgme == null)
+        {
+            Log("BGME Framework introuvable : installe-le et active-le pour ce jeu.");
+            return;
+        }
+
+        Apply();
+    }
+
+    private void Apply()
+    {
+        if (_bgme == null || _game == null) return;
+
+        var text = BuildScript(_game);
+        Func<string> script = () => text;
+
+        if (_script == null) _bgme.AddMusicScript(script);
+        else _bgme.AddMusicScript(script, _script); // remplace l'ancien script (config changée en jeu)
+        _script = script;
+    }
+
+    private string BuildScript(string game)
+    {
+        var audioDir = Path.Join(_modDir, "BGME", game);
+        var sb = new StringBuilder($"// MegaTraducteur FR - {game}\n");
+
+        var active = _covers
+            .Where(c => c.Game == game)
+            .Select(c => (Cover: c, Mode: _configuration.GetMode(c.Key)))
+            .Where(x => x.Mode != CoverMode.Desactivee)
+            .Where(x =>
+            {
+                var hasFile = Directory.Exists(audioDir) && Directory.EnumerateFiles(audioDir, $"{x.Cover.CueId}_*").Any();
+                if (!hasFile) Log($"{x.Cover.Key} : fichier audio absent, ignorée.");
+                return hasFile;
+            })
+            .ToList();
+
+        foreach (var target in active.SelectMany(x => x.Cover.Targets).Distinct())
+        {
+            var forTarget = active.Where(x => x.Cover.Targets.Contains(target)).ToList();
+            var pool = forTarget.Select(x => x.Cover.CueId).ToList();
+            if (forTarget.Any(x => x.Mode == CoverMode.Aleatoire)) pool.Insert(0, target);
+
+            var music = pool.Count == 1 ? pool[0].ToString() : $"random_song([{string.Join(", ", pool)}])";
+            sb.Append($"global_bgm[{target}]:\n  music = {music}\nend\n\n");
+            Log($"Piste {target} -> {music}");
+        }
+
+        return sb.ToString();
+    }
+
+    private static string? DetectGame(string appId)
+    {
+        appId = appId.ToLowerInvariant();
+        if (appId.Contains("p5r")) return "P5R";
+        if (appId.Contains("p4g")) return "P4G";
+        if (appId.Contains("p3r")) return "P3R";
+        return null;
+    }
+
+    private void Log(string message) => _logger.WriteLine($"[{_modConfig.ModId}] {message}");
+
+    #region Standard Overrides
+    public override void ConfigurationUpdated(Config configuration)
+    {
+        _configuration = configuration;
+        Log("Config modifiée : mise à jour des musiques.");
+        Apply();
+    }
+    #endregion
+
+    #region For Exports, Serialization etc.
+#pragma warning disable CS8618
+    public Mod() { }
+#pragma warning restore CS8618
+    #endregion
+}

@@ -1,0 +1,7 @@
+data/
+tools/
+mod/bin/
+mod/obj/
+mod/Generated/
+web/node_modules/
+__pycache__/
