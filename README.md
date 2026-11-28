@@ -8,15 +8,15 @@ Le dépôt contient deux choses :
 
 ## Pour les joueurs
 
-Le mod se télécharge sur GameBanana. Dans Reloaded-II : **clic droit sur le mod → Configurer le mod**. Pour chaque cover :
+Glisser le zip du mod dans la fenêtre de Reloaded-II, puis **clic droit sur le mod → Configurer le mod**. Pour chaque cover :
 
 | Choix | Effet |
 |---|---|
-| **Remplace l'originale** | la cover joue à la place de la musique du jeu |
+| **Remplace l'originale** | la cover joue à la place de la musique du jeu (au hasard entre les covers si plusieurs remplacent la même musique) |
 | **Aléatoire avec l'originale** | le jeu tire au hasard entre la cover et l'originale |
 | **Désactivée** | musique d'origine |
 
-Il faut aussi activer **BGME Framework** (P5R, P4G) ou **BGME Framework P3R** (P3R). Ryo Framework et BGME Framework API sont téléchargés tout seuls par Reloaded-II.
+Il faut aussi activer **BGME Framework** (P5R, P4G) ou **BGME Framework P3R** (P3R). Reloaded-II télécharge tout seul Ryo Framework et BGME Framework API.
 
 ## Covers Lab
 
@@ -25,26 +25,23 @@ Il faut aussi activer **BGME Framework** (P5R, P4G) ou **BGME Framework P3R** (P
 1. **Code → Download ZIP** (ou les Releases), dézipper où on veut.
 2. Double-clic sur **`start.bat`**.
 
-Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, yt-dlp, VGAudio, vgmstream et le SDK .NET 8 (dans `tools/`, sans droits admin). L'outil s'ouvre ensuite dans le navigateur (http://127.0.0.1:8006). Garder la fenêtre noire ouverte pendant l'utilisation.
+Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, VGAudio, vgmstream et le SDK .NET 8 (dans `tools/`, sans droits admin). L'outil s'ouvre ensuite dans le navigateur (http://127.0.0.1:8006). Garder la fenêtre noire ouverte pendant l'utilisation. Relancer `start.bat` alors que l'outil tourne déjà rouvre simplement la page.
 
 ### Utilisation
 
-- **Ajouter une cover** : nom, jeu, musique remplacée (liste des musiques du jeu, avec recherche), lien YouTube facultatif.
-- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne, ou bouton **YouTube**. L'outil coupe les silences, normalise le volume et encode au format du jeu (ADX chiffré pour P5R, HCA pour P4G/P3R). Le bouton ▶ fait écouter le fichier tel que le jeu le lira.
+- **Ajouter une cover** : nom, jeu, musique remplacée (liste des musiques du jeu, avec recherche).
+- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne. L'outil coupe les silences, normalise le volume et encode au format du jeu (ADX chiffré pour P5R, HCA pour P4G/P3R). Le bouton ▶ fait écouter le fichier tel que le jeu le lira.
 - **Remplace / Aléatoire / Désactivée** : c'est le réglage par défaut du mod, et il est appliqué tout de suite dans Reloaded-II, même jeu lancé.
 - Si deux covers remplacent la même musique, elles tournent au hasard entre elles.
 - **Boucle** : par défaut toute la chanson boucle. On peut donner des points de boucle en échantillons (`352800-5000000`) ou `non`.
 
-Le mod se met à jour tout seul après chaque changement. Il est rangé dans `data/mod/` et relié au dossier `Mods` de Reloaded-II par un raccourci (jonction Windows) : pas de copie à faire. **Réglages** vérifie que tout est branché (Reloaded-II, Ryo, BGME, mod activé pour chaque jeu) et propose d'activer le mod.
+Le mod se met à jour tout seul après chaque changement. Il est rangé dans `data/mod/` et relié au dossier `Mods` de Reloaded-II par un raccourci (jonction Windows) : pas de copie à faire.
 
-### Publier sur GameBanana
+**Réglages** suit Reloaded-II en direct (jeu ajouté, mod coché…). Pour chaque jeu, un bouton **Installer et activer** télécharge ce qui manque (BGME Framework ou BGME Framework P3R, Ryo, et leurs propres dépendances, depuis les GitHub de leurs auteurs), les range dans `Mods` et coche le mod pour le jeu.
 
-Bouton **Publier** :
-1. vérifier le nom, la version (à augmenter à chaque publication), les crédits ;
-2. **Créer le zip** : `data/publish/` contient le zip du mod, `Preview.png` et `description_gamebanana.txt` (texte à coller sur la page) ;
-3. sur GameBanana : une page par jeu (P5R, P4G, P3R), le même zip marche pour les trois.
+### Exporter le mod
 
-Le zip a le format attendu par Reloaded-II (un dossier de mod à la racine) : les joueurs l'installent en le glissant dans Reloaded-II ou avec le bouton « 1-Click Install » de GameBanana. Les dépendances (Ryo, BGME) sont indiquées dans le mod, Reloaded-II les télécharge.
+Bouton **Exporter** : vérifier le nom, la version (à augmenter à chaque nouvelle version), les crédits, puis **Créer le zip**. Le zip (dans `data/publish/`) a le format attendu par Reloaded-II : on l'installe en le glissant dans sa fenêtre. Les dépendances (Ryo, BGME) sont indiquées dans le mod, Reloaded-II les télécharge.
 
 Pour changer l'image du mod : mettre un `Preview.png` dans `data/`.
 
@@ -63,7 +60,7 @@ Pour changer l'image du mod : mettre un `Preview.png` dans `data/`.
 
 ## Développement
 
-- `server/` : serveur Python (FastAPI) : covers, conversion, YouTube, Reloaded-II, compilation, publication.
+- `server/` : serveur Python (FastAPI) : covers, conversion, Reloaded-II et dépendances, compilation, export.
 - `web/` : interface (React + Vite). `web/dist` est la version compilée, utilisée telle quelle. Pour la modifier : `cd web && npm install && npm run build`.
 - `mod/` : code C# du mod Reloaded-II.
 

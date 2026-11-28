@@ -3,7 +3,7 @@
 - VGAudio   : encodage ADX (P5R) et HCA (P4G, P3R)
 - vgmstream : lecture des fichiers du jeu dans l'outil
 - SDK .NET 8 : compilation de la DLL du mod (dans tools/dotnet, sans droits admin)
-(ffmpeg et yt-dlp arrivent avec les paquets Python.)
+(ffmpeg arrive avec le paquet Python imageio-ffmpeg.)
 """
 import io
 import subprocess

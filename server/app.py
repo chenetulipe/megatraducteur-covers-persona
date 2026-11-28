@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
+import deps
 import detect
 import modbuild
 import project
@@ -31,6 +32,7 @@ CONFIG_FILE = DATA / "config.json"
 DIST = ROOT / "web" / "dist"
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aiff", ".aif", ".webm", ".opus", ".aac"}
 NO_CACHE = {"Cache-Control": "no-store"}
+UPDATE_EXIT = 42  # code de sortie qui demande à start.bat de relancer l'outil (mise à jour)
 
 app = FastAPI(title="MegaTraducteur Covers Lab")
 _lock = threading.RLock()
@@ -38,7 +40,7 @@ _lock = threading.RLock()
 
 @app.exception_handler(RuntimeError)
 def _tool_error(_, exc: RuntimeError):
-    """Une erreur d'outil (ffmpeg, VGAudio, yt-dlp, dotnet) devient un message lisible."""
+    """Une erreur d'outil (ffmpeg, VGAudio, dotnet) devient un message lisible."""
     return JSONResponse(status_code=500, content={"detail": str(exc)})
 
 
@@ -121,24 +123,31 @@ def _app_config(paths: dict, game: str) -> tuple[Path, dict | None]:
         return f, None
 
 
+OUR_DEPS = ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"]
+
+
+def needed_mods(game: str) -> list[str]:
+    """Mods à installer pour que les covers marchent dans ce jeu."""
+    return [project.GAMES[game]["framework"], *OUR_DEPS]
+
+
 def reloaded_status() -> dict:
     """Où en est le branchement avec Reloaded-II, étape par étape et jeu par jeu."""
     mid = project.load()["mod"]["id"]
     mod = mod_dir()
     paths = reloaded_paths()
     out = {"installed": bool(paths), "manual": bool(load_config().get("reloaded_dir")), "root": "", "mod": str(mod),
-           "linked": False, "ryo": False, "bgme_api": False, "games": {}}
+           "linked": False, "running": False, "games": {}}
     if not paths:
         return out
     target = paths["mods"] / mid
-    has = lambda m: (paths["mods"] / m / "ModConfig.json").exists()  # noqa: E731
-    out.update(root=str(paths["root"]), linked=target.exists() and mod.exists() and target.resolve() == mod.resolve(),
-               ryo=has("Ryo.Reloaded"), bgme_api=has("BGME.Framework.API"))
+    out.update(root=str(paths["root"]), running=deps.reloaded_running(),
+               linked=target.exists() and mod.exists() and target.resolve() == mod.resolve())
     for game, info in project.GAMES.items():
         _, cfg = _app_config(paths, game)
         enabled = set((cfg or {}).get("EnabledMods") or [])
-        out["games"][game] = {"added": cfg is not None, "framework": has(info["framework"]),
-                              "framework_id": info["framework"],
+        out["games"][game] = {"added": cfg is not None, "framework_id": info["framework"],
+                              "missing": deps.missing(needed_mods(game), paths["mods"]),
                               "enabled": mid in enabled and info["framework"] in enabled}
     return out
 
@@ -202,7 +211,7 @@ class GameIn(BaseModel):
 
 @app.post("/api/reloaded/enable")
 def api_enable(body: GameIn):
-    """Coche le mod et le BGME Framework du jeu dans Reloaded-II."""
+    """Installe ce qui manque (BGME Framework, Ryo…) puis coche le mod et BGME pour le jeu dans Reloaded-II."""
     paths = reloaded_paths()
     if not paths:
         raise HTTPException(404, "Reloaded-II est introuvable.")
@@ -210,15 +219,20 @@ def api_enable(body: GameIn):
         raise HTTPException(400, "Jeu inconnu.")
     f, cfg = _app_config(paths, body.game)
     if cfg is None:
-        name = project.GAMES[body.game]["name"]
-        raise HTTPException(409, f"{name} n'est pas encore ajouté dans Reloaded-II : ouvre Reloaded-II, clique sur « + » et choisis {project.GAMES[body.game]['exe']}.")
+        info = project.GAMES[body.game]
+        raise HTTPException(409, f"{info['name']} n'est pas encore ajouté dans Reloaded-II : ouvre Reloaded-II, clique sur « + » et choisis {info['exe']}.")
+    try:
+        installed = deps.ensure(needed_mods(body.game), paths["mods"])
+    except Exception as e:
+        raise HTTPException(502, f"Téléchargement impossible : {e}")
+    link_reloaded()
     enabled = list(cfg.get("EnabledMods") or [])
     for mid in (project.GAMES[body.game]["framework"], project.load()["mod"]["id"]):
         if mid not in enabled:
             enabled.append(mid)
     cfg["EnabledMods"] = enabled
     f.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), "utf-8")
-    return reloaded_status()
+    return {**reloaded_status(), "installed_mods": installed}
 
 
 @app.post("/api/reloaded/install")
@@ -282,7 +296,6 @@ class CoverIn(BaseModel):
     targets: list[int] | None = None
     target_names: list[str] | None = None
     mode: str | None = None
-    youtube: str | None = None
     loop: str | None = None
     description: str | None = None
 
@@ -300,7 +313,7 @@ def add_cover(body: CoverIn):
         c = {"key": project.make_key(data, body.game, body.title), "game": body.game, "title": body.title.strip(),
              "cue_id": project.next_cue(data, body.game), "targets": body.targets,
              "target_names": body.target_names or [], "mode": body.mode if body.mode in project.MODES else "Remplacer",
-             "youtube": (body.youtube or "").strip(), "loop": (body.loop or "").strip()}
+             "loop": (body.loop or "").strip()}
         data["covers"].append(c)
         project.save(data)
     schedule_build()
@@ -366,28 +379,6 @@ async def upload_source(key: str, file: UploadFile):
     return convert_cover(key)
 
 
-class YoutubeIn(BaseModel):
-    url: str | None = None
-
-
-@app.post("/api/covers/{key}/youtube")
-def rip_youtube(key: str, body: YoutubeIn):
-    data = project.load()
-    c = project.find(data, key)
-    if not c:
-        raise HTTPException(404, "Cover introuvable.")
-    url = (body.url or c.get("youtube") or "").strip()
-    if not url:
-        raise HTTPException(400, "Indique le lien de la vidéo YouTube.")
-    tools.youtube(url, SOURCES / key)
-    if url != c.get("youtube"):
-        with _lock:
-            data = project.load()
-            project.find(data, key)["youtube"] = url
-            project.save(data)
-    return convert_cover(key)
-
-
 @app.post("/api/covers/{key}/convert")
 def reconvert(key: str):
     return convert_cover(key)
@@ -432,7 +423,6 @@ class ModIn(BaseModel):
     version: str | None = None
     description: str | None = None
     youtube: str | None = None
-    gamebanana: str | None = None
     credits: str | None = None
 
 
@@ -465,7 +455,6 @@ def api_publish(body: ModIn):
     missing = [c["title"] for c in data["covers"] if not built_file(c).exists()]
     out = modbuild.publish(data, mod_dir(), PUBLISH)
     out["missing"] = missing
-    out["text"] = Path(out["description"]).read_text("utf-8")
     return out
 
 
@@ -537,8 +526,13 @@ def api_apply_update():
         res = updater.apply()
     except Exception as e:
         raise HTTPException(500, f"Mise à jour impossible : {e}")
-    threading.Timer(0.8, lambda: os._exit(3)).start()  # code 3 : start.bat relance l'outil
+    threading.Timer(0.8, lambda: os._exit(UPDATE_EXIT)).start()  # start.bat relance l'outil
     return res
+
+
+@app.get("/api/whoami")
+def whoami():
+    return {"app": "covers-lab", "root": str(ROOT), "version": updater.current_version()}
 
 
 # ---------- interface ----------
@@ -555,10 +549,40 @@ def index(path: str):
     return FileResponse(DIST / "index.html", headers=NO_CACHE)
 
 
+def _port_free(port: int) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def _already_running(port: int) -> bool:
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/whoami", timeout=2) as r:
+            return json.loads(r.read()).get("app") == "covers-lab"
+    except Exception:
+        return False
+
+
 if __name__ == "__main__":
+    import sys
     import uvicorn
     import webbrowser
     port = int(os.environ.get("COVERS_PORT", "8006"))
+    if not _port_free(port):
+        if _already_running(port):
+            # L'outil tourne déjà (autre fenêtre) : on ouvre juste la page.
+            print(f"  Le Covers Lab est déjà ouvert : http://127.0.0.1:{port}")
+            if not os.environ.get("COVERS_NO_BROWSER"):
+                webbrowser.open(f"http://127.0.0.1:{port}")
+            sys.exit(0)
+        port = next((p for p in range(port + 1, port + 30) if _port_free(p)), port)
+        print(f"  Port 8006 occupé par un autre programme : utilisation du port {port}.")
+    print(f"  Ouvert sur http://127.0.0.1:{port}")
     if not os.environ.get("COVERS_NO_BROWSER"):
         threading.Timer(1.5, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

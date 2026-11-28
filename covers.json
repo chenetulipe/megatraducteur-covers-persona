@@ -6,7 +6,6 @@
     "version": "1.0.0",
     "description": "Les covers françaises de MegaTraducteur FR dans Persona 5 Royal, Persona 4 Golden et Persona 3 Reload.",
     "youtube": "https://www.youtube.com/@MegaTraducteurFR",
-    "gamebanana": "",
     "credits": ""
   },
   "covers": [
@@ -22,7 +21,6 @@
         "Life Will Change"
       ],
       "mode": "Remplacer",
-      "youtube": "https://www.youtube.com/watch?v=Z-zVLCdBzZA",
       "loop": "",
       "duration": 201.0
     },
@@ -38,7 +36,6 @@
         "Your Affection"
       ],
       "mode": "Remplacer",
-      "youtube": "https://www.youtube.com/watch?v=-Hx-kpe9po4",
       "loop": "",
       "duration": 87.4
     },
@@ -54,7 +51,6 @@
         "Your Affection"
       ],
       "mode": "Desactivee",
-      "youtube": "https://www.youtube.com/watch?v=Fi5-e67IbnE",
       "loop": "",
       "duration": 126.9
     },
@@ -70,7 +66,6 @@
         "Signs of Love"
       ],
       "mode": "Remplacer",
-      "youtube": "https://www.youtube.com/watch?v=MMhQiuX1hTs",
       "loop": "",
       "duration": 108.2
     },
@@ -86,7 +81,6 @@
         "It's Going Down Now"
       ],
       "mode": "Remplacer",
-      "youtube": "https://www.youtube.com/watch?v=IiZ_qvOOE_4",
       "loop": "",
       "duration": 180.8
     },
@@ -102,7 +96,6 @@
         "Aria of The Soul"
       ],
       "mode": "Remplacer",
-      "youtube": "https://www.youtube.com/watch?v=iONwHNysP48",
       "loop": "",
       "duration": 117.6
     }

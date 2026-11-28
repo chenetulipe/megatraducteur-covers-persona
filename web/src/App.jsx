@@ -25,7 +25,7 @@ function store(key, value) {
 
 const GAME_ORDER = ['P5R', 'P4G', 'P3R']
 const MODES = [
-  { id: 'Remplacer', label: 'Remplace', title: 'La cover joue à la place de la musique du jeu' },
+  { id: 'Remplacer', label: 'Remplace', title: 'La cover joue à la place de la musique du jeu. Si plusieurs covers remplacent la même musique, le jeu tire au hasard entre elles (sans l’originale).' },
   { id: 'Aleatoire', label: 'Aléatoire', title: 'Le jeu tire au hasard entre la cover et l\'originale' },
   { id: 'Desactivee', label: 'Désactivée', title: 'Musique d\'origine' },
 ]
@@ -83,22 +83,18 @@ function CoverRow({ c, playing, busy, act }) {
           <span className="converting"><span className="spin" /> {busy}</span>
         ) : c.source ? (
           <span className="vf-on">
-            <span className="file" title={c.source}>{c.youtube && c.source.endsWith('.webm') ? <I.Youtube /> : <I.Note />} {c.source}</span>
+            <span className="file" title={c.source}><I.Note /> {c.source}</span>
             <span className="row-tools">
               <button className="icon-btn" onClick={() => act.reveal(c)} title="Afficher dans l'Explorateur" aria-label="Afficher le fichier"><I.Folder /></button>
               <button className="icon-btn" onClick={() => act.pick(c)} title="Remplacer par un autre fichier" aria-label="Remplacer"><I.Replace /></button>
-              {c.youtube && <button className="icon-btn" onClick={() => act.youtube(c)} title="Retélécharger depuis YouTube" aria-label="Retélécharger"><I.Youtube /></button>}
             </span>
           </span>
         ) : (
-          <span className="src-actions">
-            <button className="drop" onClick={() => act.pick(c)} title="Choisir un fichier audio (ou le glisser sur la ligne)"><I.Upload /> Fichier</button>
-            <button className="drop drop-yt" onClick={() => act.youtube(c)} title={c.youtube || 'Télécharger depuis YouTube'}><I.Youtube /> YouTube</button>
-          </span>
+          <button className="drop" onClick={() => act.pick(c)} title="Choisir un fichier audio (ou le glisser sur la ligne)"><I.Upload /> Déposer un fichier</button>
         )}
       </span>
       <span className="c-mode">
-        <Segmented small items={MODES} value={c.mode} onChange={(m) => act.mode(c, m)} />
+        <Segmented small items={MODES} value={c.user_mode || c.mode} onChange={(m) => act.mode(c, m)} />
       </span>
       <span className="c-status">
         {status === 'ok' && <span className="badge badge-ok">Prête</span>}
@@ -142,7 +138,6 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
   const [g, setG] = useState(cover?.game || game)
   const [title, setTitle] = useState(cover?.title || '')
   const [targets, setTargets] = useState(cover ? cover.targets.map((id, i) => ({ cue_id: id, name: cover.target_names?.[i] || `Piste ${id}` })) : [])
-  const [youtube, setYoutube] = useState(cover?.youtube || '')
   const [loop, setLoop] = useState(cover?.loop || '')
   const [desc, setDesc] = useState(cover?.description || '')
   const [music, setMusic] = useState(null)
@@ -162,7 +157,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
 
   const save = async (close) => {
     setErr(''); setSaving(true)
-    const body = { title, targets: targets.map((t) => t.cue_id), target_names: targets.map((t) => t.name), youtube, loop, description: desc }
+    const body = { title, targets: targets.map((t) => t.cue_id), target_names: targets.map((t) => t.name), loop, description: desc }
     try {
       const res = editing ? await api(`/covers/${cover.key}`, json('PATCH', body)) : await api('/covers', json('POST', { ...body, game: g }))
       onSaved(res, !editing); close()
@@ -225,12 +220,6 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
           </>)}
         </div>
 
-        <div className="field">
-          <label htmlFor="c-yt">Vidéo YouTube <span className="muted">(facultatif)</span></label>
-          <div className="field-row"><input id="c-yt" value={youtube} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => setYoutube(e.target.value)} /></div>
-          <p className="help">Pour télécharger l'audio en un clic. Le mieux reste le fichier d'origine (WAV), à déposer ensuite sur la ligne.</p>
-        </div>
-
         <div className="field-grid">
           <div className="field">
             <label htmlFor="c-loop">Boucle <span className="muted">(facultatif)</span></label>
@@ -259,25 +248,29 @@ function CoverDialog({ game, games, cover, onClose, onSaved }) {
 export function reloadedSteps(r) {
   return [
     { ok: r.installed, label: 'Reloaded-II trouvé', todo: 'Installe Reloaded-II, ou indique son dossier ci-dessous.', action: 'install' },
-    { ok: r.ryo, label: 'Ryo Framework installé', todo: 'Dans Reloaded-II : « Télécharger des mods », cherche Ryo Framework.' },
-    { ok: r.bgme_api, label: 'BGME Framework installé', todo: 'Dans Reloaded-II : « Télécharger des mods », cherche BGME Framework.' },
     { ok: r.linked, label: 'Mod relié à Reloaded-II', todo: 'Clique sur « Relier ».', action: 'link' },
   ]
 }
-const gameReady = (g) => g && g.added && g.framework && g.enabled
+const gameReady = (g) => g && g.added && !g.missing?.length && g.enabled
+const NAMES = { 'BGME.Framework': 'BGME Framework', 'BGME.Framework.P3R': 'BGME Framework P3R', 'BGME.Framework.API': 'BGME Framework API', 'Ryo.Reloaded': 'Ryo Framework' }
 
 function Reloaded({ state, games, onChange }) {
   const r = state.reloaded || {}
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const run = async (what, extra) => {
-    setBusy(what); setMsg(null)
+    setBusy(what + (extra || '')); setMsg(null)
     try {
       if (what === 'install') await api('/reloaded/install', { method: 'POST' })
       if (what === 'link') onChange(await api('/reloaded/link', { method: 'POST' }))
-      if (what === 'enable') onChange(await api('/reloaded/enable', json('POST', { game: extra })))
+      if (what === 'enable') {
+        const res = await api('/reloaded/enable', json('POST', { game: extra }))
+        onChange(res)
+        const added = (res.installed_mods || []).map((m) => NAMES[m] || m)
+        setMsg({ ok: true, text: `${games[extra]} : mod activé${added.length ? `. Installé : ${added.join(', ')}` : ''}.` })
+      }
       if (what === 'dir') { await api('/config', json('POST', { reloaded_dir: extra })); onChange(null) }
-    } catch (e) { setMsg(e.message) }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
     setBusy('')
   }
   const pick = async () => {
@@ -311,19 +304,21 @@ function Reloaded({ state, games, onChange }) {
         <div className="game-checks">
           {GAME_ORDER.map((id) => {
             const g = r.games?.[id] || {}
-            const todo = !g.added ? `Ajoute ${games[id]} dans Reloaded-II (bouton « + »).`
-              : !g.framework ? `Installe ${g.framework_id === 'BGME.Framework.P3R' ? 'BGME Framework P3R' : 'BGME Framework'} depuis « Télécharger des mods ».`
-                : !g.enabled ? 'Clique sur « Activer » (Reloaded-II doit être fermé), ou coche le mod dans Reloaded-II.' : ''
+            const miss = (g.missing || []).map((m) => NAMES[m] || m)
+            const todo = !g.added ? `Ajoute ${games[id]} dans Reloaded-II (bouton « + ») : il apparaîtra ici tout seul.`
+              : miss.length ? `À installer : ${miss.join(', ')}. Un clic s'en occupe.`
+                : !g.enabled ? 'Mod pas encore activé pour ce jeu.' : ''
+            const doing = busy === 'enable' + id
             return (
               <div key={id} className={`game-check ${gameReady(g) ? 'is-ok' : ''}`}>
                 <span className="rl-dot">{gameReady(g) ? <I.Check size={12} /> : <I.Minus size={12} />}</span>
                 <span className="rl-text">
                   <b>{games[id]}</b>
-                  <small>{gameReady(g) ? 'Mod activé' : todo}</small>
+                  <small>{doing ? 'Téléchargement et activation…' : gameReady(g) ? 'Tout est installé, mod activé' : todo}</small>
                 </span>
-                {g.added && g.framework && !g.enabled && (
+                {g.added && !gameReady(g) && (
                   <button className="btn btn-sm btn-primary" onClick={() => run('enable', id)} disabled={!!busy}>
-                    {busy === 'enable' ? <span className="spin light" /> : 'Activer'}
+                    {doing ? <span className="spin light" /> : miss.length ? 'Installer et activer' : 'Activer'}
                   </button>
                 )}
               </div>
@@ -331,7 +326,8 @@ function Reloaded({ state, games, onChange }) {
           })}
         </div>
       )}
-      {msg && <p className="rl-msg">{msg}</p>}
+      {r.running && <p className="notice">Reloaded-II est ouvert : après un clic ici, ferme-le et rouvre-le pour qu'il voie les changements.</p>}
+      {msg && <p className={msg.ok ? 'rl-done' : 'rl-msg'}>{msg.text}</p>}
 
       <div className="field">
         <label>Dossier de Reloaded-II</label>
@@ -405,8 +401,8 @@ function Settings({ state, onClose, onReloaded, update, onCheckUpdate, onInstall
   )
 }
 
-/* ---------- Publication (GameBanana) ---------- */
-function Publish({ state, onClose, toast }) {
+/* ---------- Export du mod ---------- */
+function Publish({ state, onClose }) {
   const [mod, setMod] = useState(state.mod)
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState(null)
@@ -416,8 +412,8 @@ function Publish({ state, onClose, toast }) {
   const make = async () => {
     setBusy(true); setErr('')
     try {
-      const { name, author, version, description, youtube, gamebanana, credits } = mod
-      setRes(await api('/publish', json('POST', { name, author, version, description, youtube, gamebanana, credits })))
+      const { name, author, version, description, youtube, credits } = mod
+      setRes(await api('/publish', json('POST', { name, author, version, description, youtube, credits })))
     } catch (e) { setErr(e.message) }
     setBusy(false)
   }
@@ -429,47 +425,28 @@ function Publish({ state, onClose, toast }) {
     </div>
   )
   return (
-    <Dialog title="Publier le mod" onClose={onClose} wide>
+    <Dialog title="Exporter le mod" onClose={onClose} wide>
       {(close) => (<>
-        <p className="muted">Crée le zip à envoyer sur GameBanana (ou Discord) et la description à coller sur la page du mod.</p>
+        <p className="muted">Crée un zip du mod à partager. Pour l'installer, il suffit de le glisser dans la fenêtre de Reloaded-II.</p>
         <div className="field-grid">
           {F('name', 'Nom du mod')}
-          {F('version', 'Version', '1.0.0', 'Augmente-la à chaque nouvelle publication.')}
+          {F('version', 'Version', '1.0.0', 'Augmente-la à chaque nouvelle version partagée.')}
         </div>
         <div className="field-grid">
           {F('author', 'Auteur')}
           {F('youtube', 'Chaîne YouTube')}
         </div>
-        {F('description', 'Description courte')}
+        {F('description', 'Description courte', '', 'Affichée dans Reloaded-II.')}
         {F('credits', 'Crédits en plus', 'Mixage : …, Mod : …')}
-        {F('gamebanana', 'Page GameBanana', 'https://gamebanana.com/mods/…', 'Une fois la page créée : le lien apparaît dans Reloaded-II.')}
 
         {missing.length > 0 && (
           <p className="notice">{missing.length} cover{missing.length > 1 ? 's' : ''} sans audio ne {missing.length > 1 ? 'seront' : 'sera'} pas jouée{missing.length > 1 ? 's' : ''} : {missing.map((c) => c.title).join(', ')}.</p>
         )}
         {err && <p className="rl-msg">{err}</p>}
-
         {res && (
-          <div className="publish-res">
-            <div className="rl-line">
-              <span className="rl-ok"><I.Check size={13} /> {res.zip.split('\\').pop()} ({(res.size / 1048576).toFixed(1).replace('.', ',')} Mo)</span>
-              <button className="btn btn-sm" onClick={() => api('/open', json('POST', { what: 'publish' }))}><I.Folder /> Ouvrir le dossier</button>
-            </div>
-            <label className="field">
-              <span className="label-row">
-                <b>Description GameBanana</b>
-                <button className="link" onClick={() => { navigator.clipboard.writeText(res.text); toast('Description copiée') }}>Copier</button>
-              </span>
-              <textarea readOnly value={res.text} rows={10} />
-            </label>
-            <details className="rl-why" open>
-              <summary>Mettre le mod sur GameBanana</summary>
-              <ol className="gb-steps">
-                <li>Sur gamebanana.com, « Submit » → « Mod », dans la section du jeu (une page par jeu : P5R, P4G, P3R ; le même zip marche pour les trois).</li>
-                <li>Envoie le zip dans « Files », <code>Preview.png</code> dans « Screenshots », et colle la description.</li>
-                <li>Les joueurs l'installent en glissant le zip dans Reloaded-II, ou avec le bouton « 1-Click Install » de GameBanana. Reloaded-II télécharge tout seul Ryo et BGME.</li>
-              </ol>
-            </details>
+          <div className="rl-line publish-res">
+            <span className="rl-ok"><I.Check size={13} /> {res.zip.split('\\').pop()} ({(res.size / 1048576).toFixed(1).replace('.', ',')} Mo)</span>
+            <button className="btn btn-sm" onClick={() => api('/open', json('POST', { what: 'publish' }))}><I.Folder /> Ouvrir le dossier</button>
           </div>
         )}
         <div className="dialog-actions">
@@ -510,6 +487,17 @@ export default function App() {
   useEffect(() => store('game', game), [game])
 
   // Suit la construction du mod tant qu'elle tourne
+  // Réglages ouverts : suit Reloaded-II (jeu ajouté, mod coché…) sans avoir à recharger la page
+  useEffect(() => {
+    if (dialog?.type !== 'settings') return
+    const t = setInterval(refresh, 2500)
+    return () => clearInterval(t)
+  }, [dialog, refresh])
+  useEffect(() => {
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [refresh])
+
   const building = state && ['pending', 'building'].includes(state.build.status)
   useEffect(() => {
     if (!building) return
@@ -540,21 +528,8 @@ export default function App() {
       toast(`${c.title} : prête`)
       return res
     }),
-    youtube: async (c) => {
-      let url = c.youtube
-      if (!url) {
-        url = window.prompt(`Lien YouTube de « ${c.title} » :`)
-        if (!url) return
-      }
-      return withBusy(c, 'Téléchargement…', async () => {
-        const res = await api(`/covers/${c.key}/youtube`, json('POST', { url }))
-        audio.forget(`/api/covers/${c.key}/`)
-        toast(`${c.title} : téléchargée depuis YouTube`)
-        return res
-      })
-    },
     mode: async (c, mode) => {
-      setCover({ ...c, mode })
+      setCover({ ...c, mode, user_mode: mode })
       try { setCover(await api(`/covers/${c.key}`, json('PATCH', { mode }))) } catch (e) { toast(e.message, 'err'); refresh() }
     },
     reveal: (c) => api(`/covers/${c.key}/reveal`, { method: 'POST' }).catch((e) => toast(e.message, 'err')),
@@ -620,7 +595,7 @@ export default function App() {
             <i /> {left ? `Reloaded-II : ${left} étape${left > 1 ? 's' : ''} à faire` : gamesOn.length ? `Prêt pour ${gamesOn.join(', ')}` : 'Mod à activer dans un jeu'}
           </button>
           <button className="btn" onClick={() => api('/open', json('POST', { what: 'mod' })).catch((e) => toast(e.message, 'err'))}><I.Folder /> Dossier du mod</button>
-          <button className="btn btn-primary" onClick={() => setDialog({ type: 'publish' })}><I.Package /> Publier</button>
+          <button className="btn btn-primary" onClick={() => setDialog({ type: 'publish' })}><I.Package /> Exporter</button>
           <button className="btn" onClick={() => setDialog({ type: 'settings' })}><I.Gear /> Réglages</button>
         </div>
       </header>
@@ -691,7 +666,7 @@ export default function App() {
       {(dialog?.type === 'add' || dialog?.type === 'edit') && (
         <CoverDialog game={game} games={state.games} cover={dialog.cover} onClose={() => setDialog(null)}
           onSaved={(c, isNew) => {
-            if (isNew) { setState((s) => ({ ...s, covers: [...s.covers, c] })); setGame(c.game); toast(`${c.title} ajoutée : dépose son fichier audio ou télécharge-la depuis YouTube`) }
+            if (isNew) { setState((s) => ({ ...s, covers: [...s.covers, c] })); setGame(c.game); toast(`${c.title} ajoutée : dépose son fichier audio sur la ligne`) }
             else setCover(c)
             setTimeout(refresh, 1500)
           }} />
@@ -702,7 +677,7 @@ export default function App() {
           update={update} onCheckUpdate={() => api('/update?force=true').then(setUpdate)}
           onInstallUpdate={() => { setDialog(null); installUpdate() }} />
       )}
-      {dialog?.type === 'publish' && <Publish state={state} onClose={() => { setDialog(null); refresh() }} toast={toast} />}
+      {dialog?.type === 'publish' && <Publish state={state} onClose={() => { setDialog(null); refresh() }} />}
 
       {updating && (
         <div className="backdrop">

@@ -73,7 +73,7 @@ def mod_config(data: dict) -> dict:
         "ModDependencies": ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"],
         "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R"],
         "SupportedAppId": [g["exe"] for g in project.GAMES.values()],
-        "ProjectUrl": m.get("gamebanana") or m.get("youtube") or "",
+        "ProjectUrl": m.get("youtube") or "",
     }
 
 
@@ -126,42 +126,8 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     return {"rebuilt": rebuilt}
 
 
-def gamebanana_text(data: dict) -> str:
-    """Description prête à coller sur GameBanana."""
-    m = data["mod"]
-    lines = [f"[b]{m['name']}[/b]", "", m["description"], ""]
-    for game, info in project.GAMES.items():
-        covers = [c for c in data["covers"] if c["game"] == game]
-        if not covers:
-            continue
-        lines.append(f"[b]{info['name']}[/b]")
-        lines += [f"- {c['title']}" + (f" (remplace : {', '.join(c['target_names'])})" if c.get("target_names") else "")
-                  for c in covers]
-        lines.append("")
-    lines += [
-        "[b]Réglages[/b]",
-        "Dans Reloaded-II : clic droit sur le mod > Configurer le mod. Pour chaque cover :",
-        "- Remplace l'originale",
-        "- Aléatoire avec l'originale (le jeu tire au hasard à chaque fois)",
-        "- Désactivée",
-        "",
-        "[b]Installation[/b]",
-        "1. Installer Reloaded-II et y ajouter le jeu.",
-        "2. Glisser le zip du mod dans la fenêtre de Reloaded-II (ou bouton 1-Click Install).",
-        "3. Activer le mod. Reloaded-II télécharge tout seul Ryo Framework et BGME Framework API.",
-        "4. Activer aussi BGME Framework (P5R, P4G) ou BGME Framework P3R (P3R).",
-        "",
-        "[b]Crédits[/b]",
-        f"Covers : {m['author']} ({m['youtube']})",
-    ]
-    if m.get("credits"):
-        lines.append(m["credits"])
-    lines.append("Frameworks : BGME Framework et Ryo Framework (RyoTune).")
-    return "\n".join(lines) + "\n"
-
-
 def publish(data: dict, mod_dir: Path, out_dir: Path) -> dict:
-    """Zip à envoyer sur GameBanana : un dossier du mod à la racine (format attendu par Reloaded-II)."""
+    """Zip du mod à partager : un dossier du mod à la racine (format attendu par Reloaded-II)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     m = data["mod"]
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in m["name"]).strip("-")
@@ -172,7 +138,4 @@ def publish(data: dict, mod_dir: Path, out_dir: Path) -> dict:
         for f in sorted(mod_dir.rglob("*")):
             if f.is_file():
                 z.write(f, f"{m['id']}/{f.relative_to(mod_dir).as_posix()}")
-    desc = out_dir / "description_gamebanana.txt"
-    desc.write_text(gamebanana_text(data), "utf-8")
-    shutil.copy2(mod_dir / "Preview.png", out_dir / "Preview.png")
-    return {"zip": str(zip_path), "description": str(desc), "size": zip_path.stat().st_size, "dir": str(out_dir)}
+    return {"zip": str(zip_path), "size": zip_path.stat().st_size, "dir": str(out_dir)}

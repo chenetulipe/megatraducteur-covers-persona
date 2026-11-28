@@ -23,7 +23,6 @@ DEFAULT_MOD = {
     "version": "1.0.0",
     "description": "Les covers françaises de MegaTraducteur FR dans Persona 5 Royal, Persona 4 Golden et Persona 3 Reload.",
     "youtube": "https://www.youtube.com/@MegaTraducteurFR",
-    "gamebanana": "",
     "credits": "",
 }
 

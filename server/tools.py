@@ -1,4 +1,4 @@
-"""Outils externes : ffmpeg (conversion), VGAudio (encodage ADX/HCA), vgmstream (lecture), yt-dlp, dotnet."""
+"""Outils externes : ffmpeg (conversion), VGAudio (encodage ADX/HCA), vgmstream (lecture), dotnet."""
 import os
 import shutil
 import subprocess
@@ -46,12 +46,7 @@ def dotnet() -> str | None:
 
 
 def status() -> dict:
-    try:
-        import yt_dlp  # noqa: F401
-        ytdlp = True
-    except ImportError:
-        ytdlp = False
-    return {"vgaudio": VGAUDIO.exists(), "vgmstream": VGMSTREAM.exists(), "dotnet": bool(dotnet()), "ytdlp": ytdlp}
+    return {"vgaudio": VGAUDIO.exists(), "vgmstream": VGMSTREAM.exists(), "dotnet": bool(dotnet())}
 
 
 def run(cmd, cwd=None, env=None) -> subprocess.CompletedProcess:
@@ -99,16 +94,3 @@ def decode(src: Path, dst: Path) -> None:
     """Décode un ADX/HCA du jeu en WAV (une seule lecture, sans boucle) pour l'écouter."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     run([VGMSTREAM, "-i", "-o", dst, src])
-
-
-def youtube(url: str, dst_stem: Path) -> Path:
-    """Télécharge la piste audio d'une vidéo YouTube. Renvoie le fichier obtenu."""
-    for old in dst_stem.parent.glob(dst_stem.name + ".*"):
-        old.unlink()
-    dst_stem.parent.mkdir(parents=True, exist_ok=True)
-    run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist", "-f", "bestaudio",
-         "-o", f"{dst_stem}.%(ext)s", url])
-    files = [p for p in dst_stem.parent.glob(dst_stem.name + ".*") if p.suffix not in (".part", ".ytdl")]
-    if not files:
-        raise RuntimeError("yt-dlp n'a rien téléchargé.")
-    return files[0]

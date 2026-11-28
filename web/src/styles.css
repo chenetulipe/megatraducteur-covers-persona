@@ -885,3 +885,5 @@ a.icon-btn { text-decoration: none; }
   .cover-row { grid-template-columns: 44px 1fr 286px 64px; grid-template-areas: none; }
   .cover-row .c-src, .cover-row .c-status, .cover-row.row-head > span:nth-child(3), .cover-row.row-head > span:nth-child(5) { display: none; }
 }
+.rl-done { color: var(--ok); background: var(--ok-soft); border-radius: 8px; padding: 9px 12px; margin: 0 0 12px; }
+.publish-res { margin-top: 6px; }

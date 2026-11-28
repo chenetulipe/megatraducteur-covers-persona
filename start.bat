@@ -29,8 +29,10 @@ if not defined PYEXE (
 :launch
 rem 2. Dependances Python (rapide si deja installees)
 echo   Verification des dependances...
-"%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check -U -r requirements.txt
+if not exist data mkdir data
+"%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check --no-warn-script-location -r requirements.txt > data\pip.log 2>&1
 if errorlevel 1 (
+    type data\pip.log
     echo   L'installation des dependances a echoue. Verifie ta connexion internet puis relance.
     pause
     exit /b 1
@@ -45,12 +47,10 @@ if errorlevel 1 (
 )
 
 rem 4. Lancement (le navigateur s'ouvre tout seul)
-echo   Lancement sur http://127.0.0.1:8006
 echo   Laisse cette fenetre ouverte, ferme-la pour arreter l'outil.
-echo.
 "%PYEXE%" %PYARG% server\app.py
-rem Code 3 = mise a jour installee : on relance sans rouvrir le navigateur
-if errorlevel 3 if not errorlevel 4 (
+rem Code 42 = mise a jour installee : on relance sans rouvrir le navigateur
+if errorlevel 42 if not errorlevel 43 (
     echo.
     echo   Mise a jour installee, redemarrage...
     set "COVERS_NO_BROWSER=1"

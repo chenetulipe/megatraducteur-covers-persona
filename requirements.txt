@@ -3,4 +3,3 @@ uvicorn
 python-multipart
 pydantic
 imageio-ffmpeg
-yt-dlp
