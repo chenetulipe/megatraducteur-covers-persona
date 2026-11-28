@@ -4,7 +4,7 @@
     "name": "MegaTraducteur FR - Covers Persona",
     "author": "MegaTraducteur FR",
     "version": "1.0.0",
-    "description": "Les covers françaises de MegaTraducteur FR dans Persona 5 Royal, Persona 4 Golden et Persona 3 Reload.",
+    "description": "Les covers françaises de MegaTraducteur FR dans les jeux Persona (P5R, P4G, P3R, P3P, P5T).",
     "youtube": "https://www.youtube.com/@MegaTraducteurFR",
     "credits": ""
   },
@@ -198,6 +198,18 @@
           "mode": "Remplacer",
           "target_lufs": -15.7,
           "measured": true
+        },
+        "P5T": {
+          "cue_id": 18501,
+          "targets": [
+            84
+          ],
+          "target_names": [
+            "084_bgm_s04"
+          ],
+          "mode": "Remplacer",
+          "target_lufs": -14.0,
+          "measured": false
         }
       },
       "lufs": -7.7,

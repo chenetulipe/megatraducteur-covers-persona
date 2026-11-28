@@ -708,6 +708,7 @@ export default function App() {
   const r = state.reloaded
   const left = reloadedSteps(r).filter((x) => !x.ok).length
   const gamesOn = GAME_ORDER.filter((id) => gameReady(r.games?.[id]))
+  const gamesMissing = GAME_ORDER.filter((id) => state.covers.some((c) => c.games[id]) && !gameReady(r.games?.[id]))
   const b = state.build
   const playingKey = now.playing || (now.url && !now.buffer) ? now.meta?.key : null
 
@@ -732,9 +733,9 @@ export default function App() {
             {['pending', 'building'].includes(b.status) ? <><span className="spin" /> Mise à jour du mod…</>
               : b.status === 'error' ? <><I.Close size={12} /> Erreur du mod</> : <><I.Check size={12} /> Mod à jour</>}
           </span>
-          <button className={`rl-chip ${left || !gamesOn.length ? '' : 'ok'}`} onClick={() => setDialog({ type: 'settings' })}
+          <button className={`rl-chip ${left || !gamesOn.length || gamesMissing.length ? '' : 'ok'}`} onClick={() => setDialog({ type: 'settings' })}
             title="Branchement avec Reloaded-II">
-            <i /> {left ? `Reloaded-II : ${left} étape${left > 1 ? 's' : ''} à faire` : gamesOn.length ? `Prêt pour ${gamesOn.join(', ')}` : 'Mod à activer dans un jeu'}
+            <i /> {left ? `Reloaded-II : ${left} étape${left > 1 ? 's' : ''} à faire` : gamesOn.length ? (gamesMissing.length ? `Prêt : ${gamesOn.join(', ')} (manque ${gamesMissing.join(', ')})` : `Prêt pour ${gamesOn.join(', ')}`) : 'Mod à activer dans un jeu'}
           </button>
           <button className="btn" onClick={() => api('/open', json('POST', { what: 'mod' })).catch((e) => toast(e.message, 'err'))}><I.Folder /> Dossier du mod</button>
           <button className="btn btn-primary" onClick={() => setDialog({ type: 'publish' })}><I.Package /> Exporter</button>

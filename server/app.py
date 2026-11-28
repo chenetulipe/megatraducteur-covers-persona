@@ -257,7 +257,7 @@ def api_enable(body: GameIn):
         raise HTTPException(502, f"Téléchargement impossible : {e}")
     link_reloaded()
     enabled = list(cfg.get("EnabledMods") or [])
-    for mid in (project.GAMES[body.game]["framework"], project.load()["mod"]["id"]):
+    for mid in [*needed_mods(body.game), project.load()["mod"]["id"]]:
         if mid not in enabled:
             enabled.append(mid)
     cfg["EnabledMods"] = enabled

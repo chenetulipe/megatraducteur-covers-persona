@@ -4,8 +4,8 @@ cd /d "%~dp0"
 title MegaTraducteur Covers Lab
 
 echo.
-echo   MegaTraducteur Covers Lab - covers FR pour P5R, P4G et P3R
-echo   -----------------------------------------------------------
+echo   MegaTraducteur Covers Lab - covers FR pour P5R, P4G, P3R, P3P et P5T
+echo   ---------------------------------------------------------------------
 echo.
 
 rem 1. Trouver Python (sinon l'installer automatiquement)
