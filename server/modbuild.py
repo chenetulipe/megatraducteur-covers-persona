@@ -5,6 +5,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
+import p5t
 import project
 import tools
 
@@ -24,6 +25,9 @@ GITHUB_DEPS = {
     "crifs.v2.hook": {"Config": {"UserName": "Sewer56", "RepositoryName": "CriFs.V2.Hook.ReloadedII", "UseReleaseTag": False,
                                  "AssetFileName": "Mod.zip"},
                       "ReleaseMetadataName": "CriFs.V2.Hook.ReleaseMetadata.json"},
+    "reloaded.universal.redirector": {"Config": {"UserName": "Reloaded-Project", "RepositoryName": "reloaded.universal.redirector",
+                                                 "UseReleaseTag": False, "AssetFileName": "Reloaded.Universal.Redirector1.2.9.7z"},
+                                      "ReleaseMetadataName": "Reloaded.Universal.Redirector.ReleaseMetadata.json"},
 }
 for _id in ("BGME.Framework", "BGME.Framework.API", "BGME.Framework.P3R"):
     GITHUB_DEPS[_id] = {"Config": {"UserName": "RyoTune", "RepositoryName": "BGME", "UseReleaseTag": False, "AssetFileName": "Mod.zip"},
@@ -77,7 +81,7 @@ def mod_config(data: dict) -> dict:
         "PluginData": plugin,
         "IsUniversalMod": False,
         "ModDependencies": ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"],
-        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook"],
+        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook", "reloaded.universal.redirector"],
         "SupportedAppId": [g["exe"] for g in project.GAMES.values()],
         "ProjectUrl": m.get("youtube") or "",
     }
@@ -110,6 +114,18 @@ def build_dll(data: dict, build_dir: Path) -> bool:
     return True
 
 
+def _p5t_redirects(mod_dir: Path, stem_dir: str) -> list[dict]:
+    folder = mod_dir / "P5T" / stem_dir
+    if not folder.exists():
+        return []
+    out = []
+    for f in sorted(folder.iterdir()):
+        if f.is_file():
+            track_stem = f.name.split(".acb")[0].split(".awb")[0]
+            out.append({"stem": track_stem, "old": str(p5t.CRI_DIR_REL / f.name), "file": f"P5T/{stem_dir}/{f.name}"})
+    return out
+
+
 def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     """Met le dossier du mod à jour : DLL, ModConfig.json, covers.json, image. L'audio y est déjà."""
     mod_dir.mkdir(parents=True, exist_ok=True)
@@ -121,7 +137,8 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     (mod_dir / "ModConfig.json").write_text(json.dumps(mod_config(data), indent=2, ensure_ascii=False), "utf-8")
     runtime = [{"key": project.option(game, c["key"]), "game": game, "cueId": g["cue_id"], "targets": g["targets"],
                 "movies": [{"bind": "R2\\" + m["path"].replace("/", "\\"), "file": f"Openings/{game}/{m['path']}"}
-                           for m in g.get("movies", [])]}
+                           for m in g.get("movies", [])],
+                "redirects": _p5t_redirects(mod_dir, project.file_stem(c, game)) if game == "P5T" else []}
                for c in data["covers"] for game, g in c["games"].items()]
     (mod_dir / "covers.json").write_text(json.dumps(runtime, indent=2), "utf-8")
     preview = ROOT / "data" / "Preview.png"
@@ -132,6 +149,10 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     for f in (mod_dir / "BGME").rglob("*.*") if (mod_dir / "BGME").exists() else []:
         if f"{f.parent.name}/{f.stem}" not in wanted:
             f.unlink()
+    if (mod_dir / "P5T").exists():
+        for d in (mod_dir / "P5T").iterdir():
+            if d.is_dir() and f"P5T/{d.name}" not in wanted:
+                shutil.rmtree(d, ignore_errors=True)
     return {"rebuilt": rebuilt}
 
 

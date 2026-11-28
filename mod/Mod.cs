@@ -3,6 +3,7 @@ using System.Text.Json;
 using BGME.Framework.Interfaces;
 using CriFs.V2.Hook.Interfaces;
 using Reloaded.Mod.Interfaces;
+using Reloaded.Universal.Redirector.Interfaces;
 using megatraducteur.covers.Template;
 using megatraducteur.covers.Configuration;
 
@@ -10,7 +11,9 @@ namespace megatraducteur.covers;
 
 public record Movie(string Bind, string File);
 
-public record Cover(string Key, string Game, int CueId, int[] Targets, Movie[]? Movies);
+public record Redirect(string Stem, string Old, string File);
+
+public record Cover(string Key, string Game, int CueId, int[] Targets, Movie[]? Movies, Redirect[]? Redirects);
 
 /// <summary>
 /// Les fichiers audio sont dans BGME/&lt;jeu&gt;/ : BGME Framework les charge comme nouvelles pistes (via Ryo).
@@ -56,6 +59,12 @@ public class Mod : ModBase
             return;
         }
 
+        if (_game == "P5T")
+        {
+            BindP5T();
+            return;
+        }
+
         BindMovies();
 
         _modLoader.GetController<IBgmeApi>().TryGetTarget(out _bgme);
@@ -66,6 +75,45 @@ public class Mod : ModBase
         }
 
         Apply();
+    }
+
+    // À part : Universal Redirector n'est utilisé que pour P5T.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void BindP5T()
+    {
+        _modLoader.GetController<IRedirectorController>().TryGetTarget(out var redirector);
+        if (redirector == null)
+        {
+            Log("Universal Redirector introuvable : installe-le et active-le pour P5T.");
+            return;
+        }
+
+        var gameDir = Path.GetDirectoryName(_modLoader.GetAppConfig().AppLocation) ?? AppContext.BaseDirectory;
+        var p5tCovers = _covers
+            .Where(c => c.Game == "P5T" && c.Redirects is { Length: > 0 })
+            .Select(c => (Cover: c, Mode: _configuration.GetMode(c.Key)))
+            .Where(x => x.Mode != CoverMode.Desactivee)
+            .ToList();
+
+        foreach (var stem in p5tCovers.SelectMany(x => x.Cover.Redirects!.Select(r => r.Stem)).Distinct())
+        {
+            var forStem = p5tCovers.Where(x => x.Cover.Redirects!.Any(r => r.Stem == stem)).ToList();
+            var pool = forStem.Select(x => (Cover?)x.Cover).ToList();
+            if (forStem.Any(x => x.Mode == CoverMode.Aleatoire)) pool.Add(null);
+
+            var chosen = pool[Random.Shared.Next(pool.Count)];
+            if (chosen == null)
+            {
+                Log($"P5T {stem} -> originale (aléatoire)");
+                continue;
+            }
+            foreach (var r in chosen.Redirects!.Where(r => r.Stem == stem))
+            {
+                var modPath = Path.Join(_modDir, r.File);
+                if (File.Exists(modPath)) redirector.AddRedirect(Path.Join(gameDir, r.Old), modPath);
+            }
+            Log($"P5T {stem} -> {chosen.Key}");
+        }
     }
 
     /// <summary>
@@ -173,6 +221,7 @@ public class Mod : ModBase
         if (appId.Contains("p4g")) return "P4G";
         if (appId.Contains("p3r")) return "P3R";
         if (appId.Contains("p3p")) return "P3P";
+        if (appId.Contains("persona 5 tactica") || appId.Contains("p5t")) return "P5T";
         return null;
     }
 

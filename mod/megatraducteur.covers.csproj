@@ -34,6 +34,7 @@
     <PackageReference Include="Reloaded.SharedLib.Hooks" Version="1.9.0" />
     <PackageReference Include="BGME.Framework.Interfaces" Version="1.0.0" ExcludeAssets="runtime" />
     <PackageReference Include="CriFs.V2.Hook.Interfaces" Version="1.1.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Reloaded.Universal.Redirector.Interfaces" Version="1.1.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
 </Project>

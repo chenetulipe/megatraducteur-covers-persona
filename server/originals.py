@@ -8,10 +8,11 @@ import threading
 from pathlib import Path
 
 import cri
+import p5t
 import tools
 
 # Volume de référence (LUFS) quand la musique d'origine n'est pas lisible (P3R : archives Unreal).
-DEFAULT_LUFS = {"P5R": -16.0, "P4G": -16.0, "P3P": -16.0, "P3R": -14.0}
+DEFAULT_LUFS = {"P5R": -16.0, "P4G": -16.0, "P3P": -16.0, "P3R": -14.0, "P5T": -14.0}
 
 _lock = threading.Lock()
 
@@ -53,6 +54,9 @@ def _awb_clip(cpk_path: Path, entry: dict, index: int) -> bytes:
 def read_original(game: str, game_dir: Path, track: dict) -> tuple[bytes, str] | None:
     """Octets du fichier audio d'origine d'une piste (et son extension), ou None si introuvable."""
     out = track.get("output_path", "")
+    if game == "P5T":
+        pair = p5t.find_pair(game_dir, out)
+        return (pair[1].read_bytes(), ".awb") if pair else None
     m = re.search(r"(\d+)\.\w+$", out)
     if not m:
         return None
@@ -103,7 +107,7 @@ def measure_track(game: str, game_dir: Path | None, track: dict, cache_file: Pat
         src.write_bytes(data)
         wav = Path(tmp) / "orig.wav"
         try:
-            tools.decode(src, wav)
+            tools.decode(src, wav, hcakey=p5t.HCA_KEY if game == "P5T" else None)
             value = tools.loudness(wav)
         except Exception:
             return None

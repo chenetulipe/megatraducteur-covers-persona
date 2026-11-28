@@ -12,6 +12,7 @@ import threading
 import unicodedata
 from pathlib import Path
 
+import p5t
 import tools
 
 ROOT = tools.ROOT
@@ -21,6 +22,7 @@ GAMES = {
     "P4G": {"name": "Persona 4 Golden", "exe": "p4g.exe", "framework": "BGME.Framework", "music": "P4G_PC"},
     "P3R": {"name": "Persona 3 Reload", "exe": "p3r.exe", "framework": "BGME.Framework.P3R", "music": "P3R_PC"},
     "P3P": {"name": "Persona 3 Portable", "exe": "p3p.exe", "framework": "BGME.Framework", "music": "P3P_PC"},
+    "P5T": {"name": "Persona 5 Tactica", "exe": "persona 5 tactica.exe", "framework": "reloaded.universal.redirector", "music": "P5T_PC"},
 }
 MODES = ("Remplacer", "Aleatoire", "Desactivee")
 CUE_MIN, CUE_MAX = 18500, 18999  # IDs des nouvelles pistes créées par le mod
@@ -119,7 +121,9 @@ _music_cache: dict[str, list] = {}
 
 
 def music(game: str, mods_dir: Path | None) -> list[dict]:
-    """Musiques du jeu : nom, catégorie, ID. Lues dans BGME Framework (installé dans Reloaded-II)."""
+    """Musiques du jeu : nom, catégorie, ID. Lues dans BGME Framework (ou catalogue P5T)."""
+    if game == "P5T":
+        return p5t.TRACKS
     if game in _music_cache:
         return _music_cache[game]
     tracks = []

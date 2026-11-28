@@ -2,7 +2,7 @@
 
 <img src="mod/Preview.png" width="260" alt="MegaTraducteur FR – Covers Persona">
 
-Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload** et **Persona 3 Portable** (PC), sous forme de mod Reloaded-II.
+Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload**, **Persona 3 Portable** et **Persona 5 Tactica** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
 - le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio, on choisit ce qu'elle remplace, et le mod est prêt à tester et à partager ;
@@ -18,7 +18,7 @@ Glisser le zip du mod dans la fenêtre de Reloaded-II, puis **clic droit sur le 
 | **Aléatoire avec l'originale** | le jeu tire au hasard entre la cover et l'originale |
 | **Désactivée** | musique d'origine |
 
-Il faut aussi activer **BGME Framework** (P5R, P4G, P3P) ou **BGME Framework P3R** (P3R). Reloaded-II télécharge tout seul Ryo Framework et BGME Framework API.
+Il faut aussi activer **BGME Framework** (P5R, P4G, P3P), **BGME Framework P3R** (P3R) ou **Universal Redirector** (P5T). Reloaded-II télécharge tout seul les dépendances.
 
 ## Covers Lab
 

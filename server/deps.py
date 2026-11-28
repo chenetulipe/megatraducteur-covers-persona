@@ -22,6 +22,7 @@ KNOWN = {
     "Ryo.Reloaded": ("RyoTune", "Ryo", "Ryo.Reloaded"),
     "SharedScans.Reloaded": ("RyoTune", "SharedScans", "SharedScans.Reloaded"),
     "Unreal.ObjectsEmitter.Reloaded": ("RyoTune", "Unreal.ObjectsEmitter", "Unreal.ObjectsEmitter.Reloaded"),
+    "reloaded.universal.redirector": ("Reloaded-Project", "reloaded.universal.redirector", "Reloaded.Universal.Redirector"),
 }
 
 _releases: dict[str, dict] = {}

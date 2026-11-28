@@ -21,6 +21,7 @@ import looper
 import modbuild
 import openings
 import originals
+import p5t
 import project
 import tools
 import updater
@@ -110,6 +111,14 @@ def prepare() -> None:
                 convert_cover(c["key"])
             except Exception as e:
                 print(f"  {c['title']} : conversion impossible ({e})", flush=True)
+        elif "P5T" in c["games"] and c["games"]["P5T"].get("targets") and game_dir("P5T"):
+            p5t_dir = mod_dir() / "P5T" / project.file_stem(c, "P5T")
+            if not p5t_dir.exists() or not any(p5t_dir.iterdir()):
+                try:
+                    build_p5t_pairs(c, c["games"]["P5T"])
+                    schedule_build()
+                except Exception as e:
+                    print(f"  {c['title']} (P5T) : {e}", flush=True)
 
 
 @app.on_event("startup")
@@ -147,6 +156,8 @@ OUR_DEPS = ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"]
 
 def needed_mods(game: str) -> list[str]:
     """Mods à installer pour que les covers marchent dans ce jeu."""
+    if game == "P5T":
+        return [project.GAMES[game]["framework"], "reloaded.sharedlib.hooks"]
     return [project.GAMES[game]["framework"], *OUR_DEPS]
 
 
@@ -301,6 +312,31 @@ def cleanup_movies(key: str, game: str) -> None:
                 f.unlink()
 
 
+def cleanup_p5t(cue_id: int) -> None:
+    root = mod_dir() / "P5T"
+    if root.exists():
+        for d in root.glob(f"{cue_id}_*"):
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def build_p5t_pairs(c: dict, g: dict) -> None:
+    """Fabrique les paires .acb/.awb P5T dans P5T/<cue_id>_<clé>/ à partir du .hca déjà encodé."""
+    cleanup_p5t(g["cue_id"])
+    gd = game_dir("P5T")
+    hca = built_file(c, "P5T")
+    if not gd or not hca.exists():
+        return
+    out_dir = mod_dir() / "P5T" / project.file_stem(c, "P5T")
+    for cue in g.get("targets", []):
+        track = p5t.BY_ID.get(cue)
+        if not track:
+            continue
+        pair = p5t.find_pair(gd, track["output_path"])
+        if pair:
+            orig_acb, orig_awb = pair
+            p5t.build_pair(hca, orig_acb, out_dir / orig_acb.name, out_dir / orig_awb.name)
+
+
 def game_dir(game: str) -> Path | None:
     """Dossier du jeu, d'après Reloaded-II (là où l'exe a été ajouté)."""
     paths = reloaded_paths()
@@ -402,6 +438,10 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
             lufs, measured = target_lufs(game, g)
             g["target_lufs"], g["measured"] = lufs, measured
             tools.convert(master, game, dst, lufs - c["lufs"], loop)
+            if game == "P5T":
+                build_p5t_pairs(c, g)
+        elif game == "P5T":
+            cleanup_p5t(g["cue_id"])
         shutil.rmtree(CACHE / "play" / f"{key}_{game}", ignore_errors=True)
         for m in g.get("movies", []):
             data_movie = openings.read_movie(game, game_dir(game), m["path"])
@@ -532,6 +572,7 @@ def edit_cover(key: str, body: CoverIn):
             if not body.games:
                 raise HTTPException(400, "Garde au moins un jeu.")
             old_files = {g: built_file(c, g) for g in c["games"]}
+            old_cues = {g: v["cue_id"] for g, v in c["games"].items()}
             before = {g: (v.get("targets"), [(m["path"], m.get("offset")) for m in v.get("movies", [])])
                       for g, v in c["games"].items()}
             added, removed = _apply_games(data, c, body.games)
@@ -541,6 +582,8 @@ def edit_cover(key: str, body: CoverIn):
     for game in removed:
         if old_files[game].exists():
             old_files[game].unlink()
+        if game == "P5T":
+            cleanup_p5t(old_cues[game])
         write_user_mode(project.option(game, key), None)
     for game in removed + changed_games:
         cleanup_movies(key, game)
@@ -583,6 +626,8 @@ def delete_cover(key: str):
     for game in c["games"]:
         if built_file(c, game).exists():
             built_file(c, game).unlink()
+        if game == "P5T":
+            cleanup_p5t(c["games"][game]["cue_id"])
         for m in c["games"][game].get("movies", []):
             movie_file(game, m["path"]).unlink(missing_ok=True)
         write_user_mode(project.option(game, key), None)

@@ -13,12 +13,13 @@ VGAUDIO = TOOLS / "vgaudio" / "net451_standalone" / "VGAudioCli.exe"
 VGMSTREAM = TOOLS / "vgmstream" / "vgmstream-cli.exe"
 P5R_KEYCODE = "9923540143823782"  # sans ce chiffrement, l'ADX sort saturé dans P5R
 
-# P5R : ADX chiffré. P4G / P3P / P3R : HCA non chiffré (Ryo le lit directement).
+# P5R : ADX chiffré. P4G / P3P / P3R / P5T : HCA non chiffré.
 FORMATS = {
     "P5R": {"ext": "adx", "rate": 44100, "args": ["--keycode", P5R_KEYCODE]},
     "P4G": {"ext": "hca", "rate": 44100, "args": []},
     "P3P": {"ext": "hca", "rate": 44100, "args": []},
     "P3R": {"ext": "hca", "rate": 48000, "args": []},
+    "P5T": {"ext": "hca", "rate": 48000, "args": []},
 }
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -119,7 +120,9 @@ def loop_preview(wav: Path, loop: tuple[float, float], dst: Path, around: float 
          "-c:a", "pcm_s16le", dst])
 
 
-def decode(src: Path, dst: Path) -> None:
+def decode(src: Path, dst: Path, hcakey: str | None = None) -> None:
     """Décode un ADX/HCA du jeu en WAV (une seule lecture, sans boucle) pour l'écouter."""
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if hcakey:
+        (src.parent / ".hcakey").write_text(hcakey, "utf-8")
     run([VGMSTREAM, "-i", "-o", dst, src])
