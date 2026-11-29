@@ -224,6 +224,53 @@
         0.0,
         117.610875
       ]
+    },
+    {
+      "key": "BurnMyDreadLastBattle",
+      "title": "Burn My Dread -Last Battle-",
+      "games": {
+        "P3R": {
+          "cue_id": 18503,
+          "targets": [
+            29
+          ],
+          "target_names": [
+            "Burn My Dread -Last Battle Reload-"
+          ],
+          "movies": [],
+          "mode": "Remplacer",
+          "target_lufs": -14.0,
+          "measured": false
+        },
+        "P3P": {
+          "cue_id": 18502,
+          "targets": [
+            29
+          ],
+          "target_names": [
+            "Burn My Dread -Last Battle-"
+          ],
+          "movies": [],
+          "mode": "Remplacer",
+          "target_lufs": -9.4,
+          "measured": true
+        }
+      },
+      "loop": "",
+      "description": "",
+      "duration": 148.1,
+      "lufs": -7.7,
+      "master": "BurnMyDreadLastBattle.webm:1795956059",
+      "loop_auto": {
+        "start": 0.0,
+        "end": 148.102,
+        "score": 0.8555270433425903,
+        "auto": false
+      },
+      "loop_used": [
+        0.0,
+        148.102
+      ]
     }
   ]
 }
