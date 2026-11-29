@@ -263,15 +263,14 @@ def api_enable(body: GameIn):
     for mid in [*needed_mods(body.game), project.load()["mod"]["id"]]:
         if mid not in enabled:
             enabled.append(mid)
-    cfg["EnabledMods"] = enabled
     if body.game == "P3R":
-        sorted_mods = list(cfg.get("SortedMods") or [])
-        mod_id = project.load()["mod"]["id"]
-        if "UnrealEssentials" in sorted_mods and mod_id in sorted_mods:
-            ui, mi = sorted_mods.index("UnrealEssentials"), sorted_mods.index(mod_id)
-            if ui > mi:
-                sorted_mods.insert(mi, sorted_mods.pop(ui))
-                cfg["SortedMods"] = sorted_mods
+        for key_list in (enabled, cfg.setdefault("SortedMods", [])):
+            mod_id = project.load()["mod"]["id"]
+            if "UnrealEssentials" in key_list and mod_id in key_list:
+                ui, mi = key_list.index("UnrealEssentials"), key_list.index(mod_id)
+                if ui > mi:
+                    key_list.insert(mi, key_list.pop(ui))
+    cfg["EnabledMods"] = enabled
     f.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), "utf-8")
     return {**reloaded_status(), "installed_mods": installed}
 
