@@ -13,13 +13,14 @@ VGAUDIO = TOOLS / "vgaudio" / "net451_standalone" / "VGAudioCli.exe"
 VGMSTREAM = TOOLS / "vgmstream" / "vgmstream-cli.exe"
 P5R_KEYCODE = "9923540143823782"  # sans ce chiffrement, l'ADX sort saturé dans P5R
 
-# P5R : ADX chiffré. P4G / P3P / P3R / P5T : HCA non chiffré.
+# P5R : ADX chiffré. P4G / P3P / P3R / P5T : HCA non chiffré. P5S : Ogg Vorbis (KOVS).
 FORMATS = {
     "P5R": {"ext": "adx", "rate": 44100, "args": ["--keycode", P5R_KEYCODE]},
     "P4G": {"ext": "hca", "rate": 44100, "args": []},
     "P3P": {"ext": "hca", "rate": 44100, "args": []},
     "P3R": {"ext": "hca", "rate": 48000, "args": []},
     "P5T": {"ext": "hca", "rate": 48000, "args": []},
+    "P5S": {"ext": "ogg", "rate": 48000, "args": []},
 }
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -90,6 +91,16 @@ def convert(master_wav: Path, game: str, dst: Path, gain_db: float, loop: tuple[
     """
     fmt = FORMATS[game]
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if fmt["ext"] == "ogg":
+        meta = []
+        if loop is not None:
+            start = max(0, int(round(loop[0] * fmt["rate"])))
+            end = max(start + 1, int(round(loop[1] * fmt["rate"])))
+            meta = ["-metadata", f"LOOPSTART={start}", "-metadata", f"LOOPLENGTH={end - start}"]
+        run([ffmpeg(), "-y", "-hide_banner", "-i", master_wav,
+             "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.891:level=disabled",
+             "-ar", str(fmt["rate"]), "-ac", "2", "-c:a", "libvorbis", "-b:a", "192k", *meta, dst])
+        return
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "cover.wav"
         # Gain fixe (garde les nuances de la chanson) + limiteur pour ne jamais saturer.

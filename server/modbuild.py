@@ -142,7 +142,7 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
                 "movies": [{"bind": "R2\\" + m["path"].replace("/", "\\"), "file": f"Openings/{game}/{m['path']}"}
                            for m in g.get("movies", [])],
                 "redirects": _p5t_redirects(mod_dir, project.file_stem(c, game)) if game == "P5T" else []}
-               for c in data["covers"] for game, g in c["games"].items()]
+               for c in data["covers"] for game, g in c["games"].items() if game != "P5S"]
     (mod_dir / "covers.json").write_text(json.dumps(runtime, indent=2), "utf-8")
     preview = ROOT / "data" / "Preview.png"
     shutil.copy2(preview if preview.exists() else SRC / "Preview.png", mod_dir / "Preview.png")

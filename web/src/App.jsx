@@ -23,7 +23,7 @@ function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* rien */ }
 }
 
-const GAME_ORDER = ['P5R', 'P4G', 'P3R', 'P3P', 'P5T']
+const GAME_ORDER = ['P5R', 'P4G', 'P3R', 'P3P', 'P5T', 'P5S']
 const MODES = [
   { id: 'Remplacer', label: 'Remplace', title: 'La cover joue à la place de la musique du jeu. Si plusieurs covers remplacent la même musique, le jeu tire au hasard entre elles (sans l’originale).' },
   { id: 'Aleatoire', label: 'Aléatoire', title: 'Le jeu tire au hasard entre la cover et l\'originale' },
@@ -324,7 +324,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
 
         <div className="field">
           <label>Opening (vidéo) de {games[tab]} <span className="muted">(facultatif)</span></label>
-          {tab === 'P5T' ? (
+          {tab === 'P5T' || tab === 'P5S' ? (
             <p className="help">Les vidéos de {tab} ne sont pas encore prises en charge.</p>
           ) : movies === null ? <p className="help"><span className="spin" /> Lecture des vidéos du jeu…</p> : movies.length === 0 ? (
             <p className="help">Vidéos introuvables : le jeu doit être ajouté dans Reloaded-II.</p>

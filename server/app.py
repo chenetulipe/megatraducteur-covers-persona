@@ -21,6 +21,7 @@ import looper
 import modbuild
 import openings
 import originals
+import p5s
 import p5t
 import project
 import tools
@@ -156,6 +157,8 @@ OUR_DEPS = ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"]
 
 def needed_mods(game: str) -> list[str]:
     """Mods à installer pour que les covers marchent dans ce jeu."""
+    if game == "P5S":
+        return []
     if game == "P5T":
         return [project.GAMES[game]["framework"], "reloaded.sharedlib.hooks"]
     if game == "P3R":
@@ -349,14 +352,41 @@ def build_p5t_pairs(c: dict, g: dict) -> None:
             p5t.build_pair(hca, orig_acb, out_dir / orig_acb.name, out_dir / orig_awb.name)
 
 
+def sync_p5s() -> None:
+    """Applique les covers P5S actives dans 0x272c6efb.file et restaure celles désactivées."""
+    gd = game_dir("P5S")
+    if not gd:
+        return
+    modes = user_modes()
+    active: dict[int, Path] = {}
+    for c in project.load()["covers"]:
+        g = c["games"].get("P5S")
+        if not g or not g.get("targets"):
+            continue
+        mode = modes.get(project.option("P5S", c["key"]), g.get("mode", "Remplacer"))
+        if mode == "Desactivee":
+            continue
+        ogg = built_file(c, "P5S")
+        if ogg.exists():
+            for cue in g["targets"]:
+                active[cue] = ogg
+    p5s.sync_game(gd, active, CACHE / "p5s_orig")
+
+
 def game_dir(game: str) -> Path | None:
     """Dossier du jeu, d'après Reloaded-II (là où l'exe a été ajouté)."""
     paths = reloaded_paths()
-    if not paths:
-        return None
-    _, cfg = _app_config(paths, game)
-    loc = (cfg or {}).get("AppLocation")
-    return Path(loc).parent if loc else None
+    if paths:
+        _, cfg = _app_config(paths, game)
+        loc = (cfg or {}).get("AppLocation")
+        if loc:
+            return Path(loc).parent
+    if game == "P5S":
+        for drive in ("C:\\Program Files (x86)\\Steam", "D:\\SteamLibrary", "E:\\SteamLibrary", "F:\\SteamLibrary"):
+            cand = Path(drive) / "steamapps" / "common" / "P5S"
+            if (cand / p5s.BGM_FILE_REL).exists():
+                return cand
+    return None
 
 
 def migrate_sources() -> None:
@@ -400,10 +430,16 @@ def parse_loop(text: str) -> tuple[float, float] | str | None:
     return a, b
 
 
+def _music_list(game: str) -> list[dict]:
+    if game == "P5S":
+        return p5s.list_tracks(game_dir("P5S"), CACHE / "p5s_tracks.json")
+    paths = reloaded_paths()
+    return project.music(game, paths["mods"] if paths else None)
+
+
 def target_lufs(game: str, g: dict) -> tuple[float, bool]:
     """Volume visé : celui des musiques d'origine remplacées (moyenne), sinon la référence du jeu."""
-    paths = reloaded_paths()
-    tracks = {t["cue_id"]: t for t in project.music(game, paths["mods"] if paths else None)}
+    tracks = {t["cue_id"]: t for t in _music_list(game)}
     values = []
     for cue in g["targets"]:
         if cue in tracks:
@@ -453,8 +489,12 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
             tools.convert(master, game, dst, boosted - c["lufs"], loop)
             if game == "P5T":
                 build_p5t_pairs(c, g)
+            elif game == "P5S":
+                sync_p5s()
         elif game == "P5T":
             cleanup_p5t(g["cue_id"])
+        elif game == "P5S":
+            sync_p5s()
         shutil.rmtree(CACHE / "play" / f"{key}_{game}", ignore_errors=True)
         for m in g.get("movies", []):
             data_movie = openings.read_movie(game, game_dir(game), m["path"])
@@ -623,6 +663,8 @@ def set_mode(key: str, body: ModeIn):
         c["games"][body.game]["mode"] = body.mode
         project.save(data)
     write_user_mode(project.option(body.game, key), body.mode)
+    if body.game == "P5S":
+        sync_p5s()
     schedule_build()
     return cover_view(c, user_modes())
 
@@ -641,6 +683,8 @@ def delete_cover(key: str):
             built_file(c, game).unlink()
         if game == "P5T":
             cleanup_p5t(c["games"][game]["cue_id"])
+        elif game == "P5S":
+            sync_p5s()
         for m in c["games"][game].get("movies", []):
             movie_file(game, m["path"]).unlink(missing_ok=True)
         write_user_mode(project.option(game, key), None)
@@ -719,8 +763,7 @@ def reveal(key: str):
 def music(game: str):
     if game not in project.GAMES:
         raise HTTPException(404, "Jeu inconnu.")
-    paths = reloaded_paths()
-    return project.music(game, paths["mods"] if paths else None)
+    return _music_list(game)
 
 
 @app.get("/api/movies/{game}")
