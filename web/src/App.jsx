@@ -364,7 +364,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
 
         {err && <p className="rl-msg">{err}</p>}
         <div className="dialog-actions">
-          <span className="muted small">{chosen.length ? `Dans : ${chosen.join(', ')}` : 'Choisis au moins une musique ou une vidéo'}</span>
+          <span className="muted small">{!title.trim() ? 'Donne un nom à la cover' : !chosen.length ? 'Choisis au moins une musique ou une vidéo' : `Dans : ${chosen.join(', ')}`}</span>
           <button className="btn" onClick={close}>Annuler</button>
           <button className="btn btn-primary" onClick={() => save(close)} disabled={saving || !title.trim() || !chosen.length}>
             {saving ? <span className="spin light" /> : null} {editing ? 'Enregistrer' : 'Ajouter'}

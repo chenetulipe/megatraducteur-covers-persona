@@ -271,6 +271,35 @@
         0.0,
         148.102
       ]
+    },
+    {
+      "key": "FullMoonFullLife",
+      "title": "Full Moon Full Life",
+      "games": {
+        "P3R": {
+          "cue_id": 18504,
+          "targets": [],
+          "target_names": [],
+          "movies": [
+            {
+              "path": "P3R/Content/Xrd777/CriData/Stream/Movie_VP9/Anim/MS_Event_Main_100_010_M_Movi_VP9.usm",
+              "offset": null,
+              "result": {
+                "offset": 0.2,
+                "confidence": 0.54,
+                "target_lufs": -22.0
+              }
+            }
+          ],
+          "mode": "Remplacer"
+        }
+      },
+      "loop": "non",
+      "description": "Cover FR de Full Moon Full Life (opening P3R).",
+      "duration": 114.5,
+      "lufs": -9.2,
+      "master": "FullMoonFullLife.mp3:1795956708",
+      "loop_used": null
     }
   ]
 }
