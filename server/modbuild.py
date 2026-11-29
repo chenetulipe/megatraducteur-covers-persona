@@ -28,6 +28,9 @@ GITHUB_DEPS = {
     "reloaded.universal.redirector": {"Config": {"UserName": "Reloaded-Project", "RepositoryName": "reloaded.universal.redirector",
                                                  "UseReleaseTag": False, "AssetFileName": "Reloaded.Universal.Redirector1.2.9.7z"},
                                       "ReleaseMetadataName": "Reloaded.Universal.Redirector.ReleaseMetadata.json"},
+    "UnrealEssentials": {"Config": {"UserName": "AnimatedSwine37", "RepositoryName": "UnrealEssentials",
+                                      "UseReleaseTag": False, "AssetFileName": "Mod.zip"},
+                         "ReleaseMetadataName": "UnrealEssentials.ReleaseMetadata.json"},
 }
 for _id in ("BGME.Framework", "BGME.Framework.API", "BGME.Framework.P3R"):
     GITHUB_DEPS[_id] = {"Config": {"UserName": "RyoTune", "RepositoryName": "BGME", "UseReleaseTag": False, "AssetFileName": "Mod.zip"},
@@ -81,7 +84,7 @@ def mod_config(data: dict) -> dict:
         "PluginData": plugin,
         "IsUniversalMod": False,
         "ModDependencies": ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"],
-        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook", "reloaded.universal.redirector"],
+        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook", "reloaded.universal.redirector", "UnrealEssentials"],
         "SupportedAppId": [g["exe"] for g in project.GAMES.values()],
         "ProjectUrl": m.get("youtube") or "",
     }

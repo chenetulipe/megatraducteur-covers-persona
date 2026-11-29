@@ -17,23 +17,45 @@ import numpy as np
 
 import cri
 import tools
+import unreal_pak
 import usm
 
-# Où sont les vidéos de chaque jeu (P3R : archives Unreal, pas gérées ici)
+# Où sont les vidéos de chaque jeu
 CPKS = {
     "P5R": ["CPK/MOVIE_JE.CPK", "CPK/MOVIE.CPK"],
     "P4G": ["data_movie.cpk"],
     "P3P": ["data/umd0.cpk", "data/umd1.cpk"],
 }
+SUPPORTED_GAMES = set(CPKS) | {"P3R"}
 # Vidéos d'opening connues, proposées en premier
 KNOWN_OPENINGS = {
     "P3P": ["data/sound/usm/P3OPMV_P3P.usm", "data/sound/usm/P3OPMV_P3PB.usm"],
+    "P3R": [
+        "P3R/Content/Xrd777/CriData/Stream/Movie_VP9/Anim/MS_Event_Main_100_010_M_Movi_VP9.usm",
+        "P3R/Content/Xrd777/CriData/Stream/Astrea/Movie_VP9/Anim/MS_Astrea_OP_Movie_A_Movi_VP9.usm",
+        "P3R/Content/Xrd777/CriData/Stream/Astrea/Movie_VP9/Anim/MS_Astrea_OP_Movie_B_Movi_VP9.usm",
+    ],
 }
 
 _lock = threading.Lock()
 
 
 def _entries(game: str, game_dir: Path) -> list[tuple[Path, dict]]:
+    if game == "P3R":
+        paks_dir = next((p for p in (
+            game_dir / "P3R" / "Content" / "Paks",
+            game_dir.parent.parent / "Content" / "Paks",
+            game_dir.parent / "Content" / "Paks",
+        ) if p.exists()), None)
+        if not paks_dir:
+            return []
+        out = []
+        for pak in sorted(paks_dir.glob("*.pak")):
+            try:
+                out += [(pak, e) for e in unreal_pak.list_files(pak, unreal_pak.P3R_AES_KEY, ".usm")]
+            except Exception:
+                continue
+        return out
     out = []
     for rel in CPKS.get(game, []):
         cpk = game_dir / rel
@@ -42,10 +64,12 @@ def _entries(game: str, game_dir: Path) -> list[tuple[Path, dict]]:
     return out
 
 
-def _read(cpk: Path, entry: dict, size: int | None = None) -> bytes:
+def _read(archive: Path, entry: dict, size: int | None = None) -> bytes:
+    if archive.suffix.lower() == ".pak":
+        return unreal_pak.read_file(archive, entry, unreal_pak.P3R_AES_KEY, size)
     if entry["size"] != entry["extract_size"]:
         raise RuntimeError(f"{entry['path']} est compressé dans l'archive : non géré.")
-    with open(cpk, "rb") as f:
+    with open(archive, "rb") as f:
         f.seek(entry["offset"])
         return f.read(min(size, entry["size"]) if size else entry["size"])
 
@@ -70,10 +94,11 @@ def list_movies(game: str, game_dir: Path | None, cache_file: Path) -> list[dict
         movies.append({"path": e["path"], "name": Path(e["path"]).name, "duration": round(inf["duration"], 1),
                        "size": e["size"], "audio": inf["audio"], "known": e["path"] in KNOWN_OPENINGS.get(game, [])})
     movies.sort(key=lambda m: (not m["known"], m["path"].lower()))
-    with _lock:
-        cache[key] = movies
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps(cache), "utf-8")
+    if movies:
+        with _lock:
+            cache[key] = movies
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(cache), "utf-8")
     return movies
 
 

@@ -324,7 +324,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
 
         <div className="field">
           <label>Opening (vidéo) de {games[tab]} <span className="muted">(facultatif)</span></label>
-          {tab === 'P3R' || tab === 'P5T' ? (
+          {tab === 'P5T' ? (
             <p className="help">Les vidéos de {tab} ne sont pas encore prises en charge.</p>
           ) : movies === null ? <p className="help"><span className="spin" /> Lecture des vidéos du jeu…</p> : movies.length === 0 ? (
             <p className="help">Vidéos introuvables : le jeu doit être ajouté dans Reloaded-II.</p>
@@ -383,7 +383,7 @@ export function reloadedSteps(r) {
   ]
 }
 const gameReady = (g) => g && g.added && !g.missing?.length && g.enabled
-const NAMES = { 'BGME.Framework': 'BGME Framework', 'BGME.Framework.P3R': 'BGME Framework P3R', 'BGME.Framework.API': 'BGME Framework API', 'Ryo.Reloaded': 'Ryo Framework', 'reloaded.universal.redirector': 'Universal Redirector' }
+const NAMES = { 'BGME.Framework': 'BGME Framework', 'BGME.Framework.P3R': 'BGME Framework P3R', 'BGME.Framework.API': 'BGME Framework API', 'Ryo.Reloaded': 'Ryo Framework', 'reloaded.universal.redirector': 'Universal Redirector', 'UnrealEssentials': 'Unreal Essentials' }
 
 function Reloaded({ state, games, onChange }) {
   const r = state.reloaded || {}

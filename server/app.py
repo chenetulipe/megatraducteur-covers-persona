@@ -158,6 +158,8 @@ def needed_mods(game: str) -> list[str]:
     """Mods à installer pour que les covers marchent dans ce jeu."""
     if game == "P5T":
         return [project.GAMES[game]["framework"], "reloaded.sharedlib.hooks"]
+    if game == "P3R":
+        return [project.GAMES[game]["framework"], *OUR_DEPS, "UnrealEssentials"]
     return [project.GAMES[game]["framework"], *OUR_DEPS]
 
 
@@ -296,7 +298,9 @@ def built_file(cover: dict, game: str) -> Path:
 
 
 def movie_file(game: str, path: str) -> Path:
-    """Vidéo refaite, rangée dans le mod : Openings/<JEU>/<chemin dans l'archive du jeu>."""
+    """Vidéo refaite : UnrealEssentials/<chemin> pour P3R, Openings/<JEU>/<chemin> pour les jeux CRI."""
+    if game == "P3R":
+        return mod_dir() / "UnrealEssentials" / Path(path)
     return mod_dir() / "Openings" / game / Path(path)
 
 
@@ -304,7 +308,7 @@ def cleanup_movies(key: str, game: str) -> None:
     """Retire les vidéos qui ne sont plus utilisées par aucune cover."""
     used = {(g, m["path"].lower()) for c in project.load()["covers"] for g, v in c["games"].items()
             for m in v.get("movies", [])}
-    root = mod_dir() / "Openings" / game
+    root = mod_dir() / "UnrealEssentials" if game == "P3R" else mod_dir() / "Openings" / game
     if root.exists():
         for f in root.rglob("*.*"):
             rel = f.relative_to(root).as_posix().lower()
@@ -713,7 +717,7 @@ def music(game: str):
 @app.get("/api/movies/{game}")
 def movies(game: str):
     """Vidéos du jeu (pour choisir l'opening)."""
-    if game not in openings.CPKS:
+    if game not in openings.SUPPORTED_GAMES:
         return []
     return openings.list_movies(game, game_dir(game), CACHE / "movies.json")
 
@@ -721,7 +725,7 @@ def movies(game: str):
 @app.get("/api/movies/{game}/original")
 def movie_original(game: str, path: str):
     """Bande-son d'origine d'une vidéo, pour l'écouter."""
-    if game not in openings.CPKS or not game_dir(game):
+    if game not in openings.SUPPORTED_GAMES or not game_dir(game):
         raise HTTPException(404, "Vidéos introuvables pour ce jeu.")
     wav = CACHE / "movie_orig" / game / (path.replace("/", "_") + ".wav")
     if not wav.exists():
