@@ -164,7 +164,7 @@ def build(master_wav: Path, master_lufs: float, data: bytes, offset: float | Non
         tmp = Path(tmp)
         orig = tmp / "orig.wav"
         original_audio_wav(data, orig)
-        target = tools.loudness(orig)
+        target = min(-10.0, tools.loudness(orig) + 6.0)
         confidence = None
         if offset is None:
             offset, confidence = align(master_wav, orig)

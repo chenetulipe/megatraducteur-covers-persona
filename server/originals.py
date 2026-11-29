@@ -12,7 +12,7 @@ import p5t
 import tools
 
 # Volume de référence (LUFS) quand la musique d'origine n'est pas lisible (P3R : archives Unreal).
-DEFAULT_LUFS = {"P5R": -16.0, "P4G": -16.0, "P3P": -16.0, "P3R": -14.0, "P5T": -14.0}
+DEFAULT_LUFS = {"P5R": -12.0, "P4G": -12.0, "P3P": -12.0, "P3R": -10.0, "P5T": -10.0}
 
 _lock = threading.Lock()
 

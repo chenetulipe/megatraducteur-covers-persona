@@ -448,8 +448,9 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
             old.unlink()
         if g.get("targets"):
             lufs, measured = target_lufs(game, g)
+            boosted = min(-8.0, lufs + 3.0)
             g["target_lufs"], g["measured"] = lufs, measured
-            tools.convert(master, game, dst, lufs - c["lufs"], loop)
+            tools.convert(master, game, dst, boosted - c["lufs"], loop)
             if game == "P5T":
                 build_p5t_pairs(c, g)
         elif game == "P5T":
