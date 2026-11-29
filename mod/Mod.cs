@@ -65,7 +65,7 @@ public class Mod : ModBase
             return;
         }
 
-        BindMovies();
+        if (_game != "P3R") BindMovies();
 
         _modLoader.GetController<IBgmeApi>().TryGetTarget(out _bgme);
         if (_bgme == null)

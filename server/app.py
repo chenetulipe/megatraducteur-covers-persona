@@ -178,9 +178,10 @@ def reloaded_status() -> dict:
     for game, info in project.GAMES.items():
         _, cfg = _app_config(paths, game)
         enabled = set((cfg or {}).get("EnabledMods") or [])
+        ok = mid in enabled and info["framework"] in enabled and (game != "P3R" or "UnrealEssentials" in enabled)
         out["games"][game] = {"added": cfg is not None, "framework_id": info["framework"],
                               "missing": deps.missing(needed_mods(game), paths["mods"]),
-                              "enabled": mid in enabled and info["framework"] in enabled}
+                              "enabled": ok}
     return out
 
 
@@ -263,6 +264,14 @@ def api_enable(body: GameIn):
         if mid not in enabled:
             enabled.append(mid)
     cfg["EnabledMods"] = enabled
+    if body.game == "P3R":
+        sorted_mods = list(cfg.get("SortedMods") or [])
+        mod_id = project.load()["mod"]["id"]
+        if "UnrealEssentials" in sorted_mods and mod_id in sorted_mods:
+            ui, mi = sorted_mods.index("UnrealEssentials"), sorted_mods.index(mod_id)
+            if ui > mi:
+                sorted_mods.insert(mi, sorted_mods.pop(ui))
+                cfg["SortedMods"] = sorted_mods
     f.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), "utf-8")
     return {**reloaded_status(), "installed_mods": installed}
 
