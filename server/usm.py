@@ -113,18 +113,28 @@ def replace_audio(data: bytes, new_audio: dict[int, bytes]) -> bytes:
         slots = [c for c in chunks if c["sig"] == b"@SFA" and c["ch"] == ch and c["type"] == 0]
         if not slots:
             raise ValueError(f"Pas d'audio sur le canal {ch} dans la vidéo d'origine.")
-        # Début de chaque bloc en échantillons, d'après son horodatage
-        starts = [int(round(c["time"] / (c["rate"] / 100) * rate)) if c["rate"] else 0 for c in slots]
-        starts[0] = 0
+        # On suit le découpage exact des blocs d'origine (évite les écarts d'unité de time/rate entre jeux).
+        orig_hdr, orig_frames, _, _, _ = _split(extract_audio(data, ch))
+        orig_fsize = len(orig_frames[0]) if orig_frames else (len(frames[0]) if frames else 1)
+        hdr_left = len(orig_hdr)
+        slot_counts = []
+        for c in slots:
+            sz = c["payload"][1] - c["payload"][0]
+            take = min(sz, hdr_left)
+            hdr_left -= take
+            slot_counts.append(max(0, (sz - take) // orig_fsize))
+        total_orig = sum(slot_counts) or 1
         payloads, k = [], 0
-        for i in range(len(slots)):
-            end = starts[i + 1] if i + 1 < len(slots) else None
+        for i, cnt in enumerate(slot_counts):
             part = [header] if i == 0 else []
-            while k < len(frames) and (end is None or k * per < end):
-                part.append(frames[k])
-                k += 1
-            if end is None:
+            if i == len(slot_counts) - 1:
+                part.extend(frames[k:])
                 part.append(tail)
+            else:
+                target_k = min(len(frames), round(sum(slot_counts[:i + 1]) * len(frames) / total_orig))
+                while k < target_k:
+                    part.append(frames[k])
+                    k += 1
             payloads.append(b"".join(part))
         plans[ch] = {id(c): p for c, p in zip(slots, payloads)}
 
