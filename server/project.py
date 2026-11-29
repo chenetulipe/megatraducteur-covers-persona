@@ -29,11 +29,11 @@ CUE_MIN, CUE_MAX = 18500, 18999  # IDs des nouvelles pistes créées par le mod
 
 DEFAULT_MOD = {
     "id": "megatraducteur.covers",
-    "name": "MegaTraducteur FR - Covers Persona",
-    "author": "MegaTraducteur FR",
+    "name": "IQC Covers - Persona",
+    "author": "IQC (MegaTraducteur FR)",
     "version": "1.0.0",
-    "description": "Les covers françaises de MegaTraducteur FR dans les jeux Persona.",
-    "youtube": "https://www.youtube.com/@MegaTraducteurFR",
+    "description": "Les covers françaises d'IQC / MegaTraducteur FR dans les jeux Persona.",
+    "youtube": "https://www.youtube.com/@IQC.musique",
     "credits": "",
 }
 

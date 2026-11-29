@@ -1,8 +1,8 @@
-# MegaTraducteur FR – Covers Persona
+# IQC Covers – Persona (MegaTraducteur FR)
 
-<img src="mod/Preview.png" width="260" alt="MegaTraducteur FR – Covers Persona">
+<img src="mod/Preview.png" width="260" alt="IQC Covers – Persona">
 
-Les covers françaises de [MegaTraducteur FR](https://www.youtube.com/@MegaTraducteurFR) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload**, **Persona 3 Portable** et **Persona 5 Tactica** (PC), sous forme de mod Reloaded-II.
+Les covers françaises d'[IQC](https://www.youtube.com/@IQC.musique) (dont MegaTraducteur FR fait partie) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload**, **Persona 3 Portable** et **Persona 5 Tactica** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
 - le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio, on choisit ce qu'elle remplace, et le mod est prêt à tester et à partager ;

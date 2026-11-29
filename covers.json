@@ -1,11 +1,11 @@
 {
   "mod": {
     "id": "megatraducteur.covers",
-    "name": "MegaTraducteur FR - Covers Persona",
-    "author": "MegaTraducteur FR",
+    "name": "IQC Covers - Persona",
+    "author": "IQC (MegaTraducteur FR)",
     "version": "1.0.0",
-    "description": "Les covers françaises de MegaTraducteur FR dans les jeux Persona (P5R, P4G, P3R, P3P, P5T).",
-    "youtube": "https://www.youtube.com/@MegaTraducteurFR",
+    "description": "Les covers françaises d'IQC / MegaTraducteur FR dans les jeux Persona (P5R, P4G, P3R, P3P, P5T).",
+    "youtube": "https://www.youtube.com/@IQC.musique",
     "credits": ""
   },
   "covers": [
@@ -173,7 +173,7 @@
       "key": "AriaOfTheSoul",
       "title": "Aria of the Soul",
       "loop": "",
-      "duration": 117.6,
+      "duration": 90.5,
       "games": {
         "P3R": {
           "cue_id": 18502,
@@ -212,17 +212,17 @@
           "measured": false
         }
       },
-      "lufs": -7.7,
-      "master": "AriaOfTheSoul.webm:1795882406",
+      "lufs": -7.0,
+      "master": "AriaOfTheSoul.webm:1795983078",
       "loop_auto": {
         "start": 0.0,
-        "end": 117.610875,
-        "score": 0.8234001994132996,
+        "end": 90.54025,
+        "score": 0.8218891024589539,
         "auto": false
       },
       "loop_used": [
         0.0,
-        117.610875
+        90.54025
       ]
     },
     {
