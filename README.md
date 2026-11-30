@@ -2,7 +2,7 @@
 
 <img src="mod/Preview.png" width="260" alt="IQC Covers – Persona">
 
-Les covers françaises d'[IQC](https://www.youtube.com/@IQC.musique) (dont MegaTraducteur FR fait partie) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload**, **Persona 3 Portable** et **Persona 5 Tactica** (PC), sous forme de mod Reloaded-II.
+Les covers françaises d'[IQC](https://www.youtube.com/@IQC.musique) (dont MegaTraducteur FR fait partie) dans **Persona 5 Royal**, **Persona 4 Golden (64-bit)**, **Persona 3 Reload**, **Persona 3 Portable**, **Persona 4 Arena Ultimax**, **Persona 5 Tactica** et **Persona 5 Strikers** (PC), sous forme de mod Reloaded-II.
 
 Le dépôt contient deux choses :
 - le **Covers Lab**, l'outil qui fabrique le mod : on ajoute une cover, on dépose son audio, on choisit ce qu'elle remplace, et le mod est prêt à tester et à partager ;
@@ -18,7 +18,7 @@ Glisser le zip du mod dans la fenêtre de Reloaded-II, puis **clic droit sur le 
 | **Aléatoire avec l'originale** | le jeu tire au hasard entre la cover et l'originale |
 | **Désactivée** | musique d'origine |
 
-Il faut aussi activer **BGME Framework** (P5R, P4G, P3P), **BGME Framework P3R** (P3R) ou **Universal Redirector** (P5T). Reloaded-II télécharge tout seul les dépendances.
+Il faut aussi activer **BGME Framework** (P5R, P4G, P3P), **BGME Framework P3R** (P3R) ou **Universal Redirector** (P5T, P4AU). Reloaded-II télécharge tout seul les dépendances. Pour **P5S**, rien à installer : l'outil écrit la cover dans le fichier de musiques du jeu, après avoir sauvegardé l'originale (réversible d'un clic).
 
 ## Covers Lab
 
@@ -32,8 +32,8 @@ Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, VG
 ### Utilisation
 
 - **Ajouter une cover** : nom, puis les musiques remplacées jeu par jeu (liste des musiques de chaque jeu, avec recherche). Une cover peut aller dans plusieurs jeux : quand la même musique existe ailleurs (Aria of the Soul dans P3R et P3P), l'outil le propose en un clic.
-- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne. L'outil coupe les silences, encode au format de chaque jeu (ADX chiffré pour P5R, HCA pour P4G, P3R et P3P) et le bouton ▶ fait écouter le fichier tel que le jeu le lira.
-- **Volume** : la cover est calée sur le volume de la musique d'origine qu'elle remplace, lue directement dans les fichiers du jeu (P5R, P4G, P3P ; rien n'est modifié). Pour P3R, dont la musique est dans les archives Unreal, un volume de référence est utilisé.
+- **Audio** : glisser un fichier (WAV, MP3, FLAC…) sur la ligne. L'outil coupe les silences, encode au format de chaque jeu (ADX chiffré pour P5R, HCA pour P4G, P3R, P3P et P5T, Ogg Vorbis pour P5S, XWB/MS ADPCM pour P4AU) et le bouton ▶ fait écouter le fichier tel que le jeu le lira.
+- **Volume** : la cover est calée sur le volume de la musique d'origine qu'elle remplace, lue directement dans les fichiers du jeu (tous les jeux sauf P3R ; rien n'est modifié). Pour P3R, dont la musique est dans les archives Unreal, un volume de référence est utilisé.
 - **Remplace / Aléatoire / Désactivée** : c'est le réglage par défaut du mod, et il est appliqué tout de suite dans Reloaded-II, même jeu lancé.
 - Si deux covers remplacent la même musique, elles tournent au hasard entre elles.
 - **Openings (vidéos)** : dans la fenêtre d'une cover, partie « Opening », on coche la vidéo du jeu (▶ fait écouter sa bande-son d'origine pour la trouver ; celles de P3P et P3R sont repérées d'office). L'outil remplace uniquement la bande-son de la vidéo : la cover est calée toute seule sur la chanson d'origine (ou décalée à la main, en secondes), au même volume, encodée comme l'original (ADX pour P3P et P3R, HCA stéréo pour P4G, HCA 5.1 pour P5R, toutes les pistes de langue). L'image n'est pas réencodée : elle reste identique octet pour octet. Pour P3R, la vidéo est lue directement dans les `.pak` du jeu et placée dans `UnrealEssentials/`. Pour les jeux CRI (P5R, P4G, P3P), le choix Remplace / Aléatoire / Désactivée est pris en compte au lancement du jeu (Aléatoire : tirage à chaque lancement).
@@ -52,7 +52,9 @@ Image du mod : `mod/Preview.png` (pour en essayer une autre sans toucher au dép
 ## Comment ça marche
 
 - `covers.json` décrit le mod et les covers. Les fichiers audio des covers sont dans `sources/` (suivi par git) : au lancement, l'outil refait tout seul les fichiers du jeu qui manquent (après un clone par exemple).
-- Chaque cover devient une **nouvelle piste** par jeu (ID 18501, 18502…), rangée dans `BGME/<jeu>/` du mod. L'option Reloaded-II s'appelle `<JEU>_<Cover>` (ex. `P3P_AriaOfTheSoul`). BGME Framework la charge via Ryo : rien n'est écrasé dans le jeu.
+- Pour les jeux BGME (P5R, P4G, P3R, P3P), chaque cover devient une **nouvelle piste** par jeu (ID 18501, 18502…), rangée dans `BGME/<jeu>/` du mod. L'option Reloaded-II s'appelle `<JEU>_<Cover>` (ex. `P3P_AriaOfTheSoul`). BGME Framework la charge via Ryo : rien n'est écrasé dans le jeu.
+- **P5T et P4AU** : les fichiers refaits (paires `.acb`/`.awb` pour P5T, archives FPAC nommées par leur MD5 pour P4AU) sont rangés dans `P5T/<cover>/` et `P4AU/<cover>/` ; au lancement, la DLL les substitue aux fichiers du jeu via Universal Redirector.
+- **P5S** : l'outil remplace directement les sections Ogg chiffrées (Blowfish) dans `data/motor_rsc/data/0x272c6efb.file`, après avoir sauvegardé les originales dans `data/cache/p5s_orig/`.
 - La DLL lit la config Reloaded-II et envoie à BGME un script de musique, par exemple :
   ```
   global_bgm[471]:
@@ -61,7 +63,7 @@ Image du mod : `mod/Preview.png` (pour en essayer une autre sans toucher au dép
   ```
 - Openings : la vidéo refaite est rangée dans `Openings/<JEU>/<chemin dans l'archive du jeu>`. Au lancement, la DLL la substitue à celle du jeu via CriFs (fourni avec BGME Framework), si l'option de la cover l'autorise. Le remplacement de la bande-son (`server/usm.py`) recopie la vidéo bloc par bloc et ne change que les blocs audio, au même rythme.
 - Les options de la page « Configurer le mod » sont générées à partir de `covers.json` (`mod/Generated/`), puis la DLL est compilée par l'outil.
-- Les ID des musiques d'origine viennent des listes de BGME Framework (`Reloaded-II/Mods/BGME.Framework/<jeu>_PC/music.yaml`).
+- Les ID des musiques d'origine viennent des listes de BGME Framework (`Reloaded-II/Mods/BGME.Framework/<jeu>_PC/music.yaml`). Pour P5T, P5S et P4AU, l'outil lit directement les fichiers du jeu (catalogue fourni pour P5T, sections KOVS pour P5S, en-têtes `.xwb` des archives FPAC pour P4AU) et garde la liste en cache dans `data/cache/`.
 
 ## Développement
 

@@ -59,9 +59,9 @@ public class Mod : ModBase
             return;
         }
 
-        if (_game == "P5T")
+        if (_game is "P5T" or "P4AU")
         {
-            BindP5T();
+            BindRedirects();
             return;
         }
 
@@ -77,34 +77,34 @@ public class Mod : ModBase
         Apply();
     }
 
-    // À part : Universal Redirector n'est utilisé que pour P5T.
+    // À part : Universal Redirector sert à P5T (paires .acb/.awb) et P4AU (assets FPAC).
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private void BindP5T()
+    private void BindRedirects()
     {
         _modLoader.GetController<IRedirectorController>().TryGetTarget(out var redirector);
         if (redirector == null)
         {
-            Log("Universal Redirector introuvable : installe-le et active-le pour P5T.");
+            Log($"Universal Redirector introuvable : installe-le et active-le pour {_game}.");
             return;
         }
 
         var gameDir = Path.GetDirectoryName(_modLoader.GetAppConfig().AppLocation) ?? AppContext.BaseDirectory;
-        var p5tCovers = _covers
-            .Where(c => c.Game == "P5T" && c.Redirects is { Length: > 0 })
+        var covers = _covers
+            .Where(c => c.Game == _game && c.Redirects is { Length: > 0 })
             .Select(c => (Cover: c, Mode: _configuration.GetMode(c.Key)))
             .Where(x => x.Mode != CoverMode.Desactivee)
             .ToList();
 
-        foreach (var stem in p5tCovers.SelectMany(x => x.Cover.Redirects!.Select(r => r.Stem)).Distinct())
+        foreach (var stem in covers.SelectMany(x => x.Cover.Redirects!.Select(r => r.Stem)).Distinct())
         {
-            var forStem = p5tCovers.Where(x => x.Cover.Redirects!.Any(r => r.Stem == stem)).ToList();
+            var forStem = covers.Where(x => x.Cover.Redirects!.Any(r => r.Stem == stem)).ToList();
             var pool = forStem.Select(x => (Cover?)x.Cover).ToList();
             if (forStem.Any(x => x.Mode == CoverMode.Aleatoire)) pool.Add(null);
 
             var chosen = pool[Random.Shared.Next(pool.Count)];
             if (chosen == null)
             {
-                Log($"P5T {stem} -> originale (aléatoire)");
+                Log($"{_game} {stem} -> originale (aléatoire)");
                 continue;
             }
             foreach (var r in chosen.Redirects!.Where(r => r.Stem == stem))
@@ -112,7 +112,7 @@ public class Mod : ModBase
                 var modPath = Path.Join(_modDir, r.File);
                 if (File.Exists(modPath)) redirector.AddRedirect(Path.Join(gameDir, r.Old), modPath);
             }
-            Log($"P5T {stem} -> {chosen.Key}");
+            Log($"{_game} {stem} -> {chosen.Key}");
         }
     }
 
@@ -222,6 +222,7 @@ public class Mod : ModBase
         if (appId.Contains("p3r")) return "P3R";
         if (appId.Contains("p3p")) return "P3P";
         if (appId.Contains("persona 5 tactica") || appId.Contains("p5t")) return "P5T";
+        if (appId.Contains("p4u2") || appId.Contains("persona 4 arena")) return "P4AU";
         return null;
     }
 

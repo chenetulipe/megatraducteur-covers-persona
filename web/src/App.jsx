@@ -23,7 +23,7 @@ function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* rien */ }
 }
 
-const GAME_ORDER = ['P5R', 'P4G', 'P3R', 'P3P', 'P5T', 'P5S']
+const GAME_ORDER = ['P5R', 'P4G', 'P3R', 'P3P', 'P4AU', 'P5T', 'P5S']
 const MODES = [
   { id: 'Remplacer', label: 'Remplace', title: 'La cover joue à la place de la musique du jeu. Si plusieurs covers remplacent la même musique, le jeu tire au hasard entre elles (sans l’originale).' },
   { id: 'Aleatoire', label: 'Aléatoire', title: 'Le jeu tire au hasard entre la cover et l\'originale' },
@@ -206,7 +206,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
     if (!music) return []
     const s = q.trim().toLowerCase()
     return music.filter((t) => !s || t.name.toLowerCase().includes(s) || String(t.cue_id) === s
-      || t.category.toLowerCase().includes(s) || t.tags.some((x) => x.toLowerCase().includes(s))).slice(0, 80)
+      || (t.category || '').toLowerCase().includes(s) || (t.tags || []).some((x) => x.toLowerCase().includes(s))).slice(0, 80)
   }, [music, q])
 
   // La même musique dans les autres jeux : proposée en un clic
@@ -306,7 +306,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
                   <button key={t.cue_id} role="option" aria-selected={on} className={`music ${on ? 'is-on' : ''}`} onClick={() => toggle(tab, t)}>
                     <span className="music-check">{on && <I.Check size={12} />}</span>
                     <span className="music-name">{t.name}</span>
-                    <span className="music-cat">{[t.category, ...t.tags].filter(Boolean).join(' · ')}</span>
+                    <span className="music-cat">{[t.category, ...(t.tags || [])].filter(Boolean).join(' · ')}</span>
                     <span className="music-id">{t.cue_id}</span>
                   </button>
                 )
@@ -324,7 +324,7 @@ function CoverDialog({ game, games, cover, onClose, onSaved, onListen }) {
 
         <div className="field">
           <label>Opening (vidéo) de {games[tab]} <span className="muted">(facultatif)</span></label>
-          {tab === 'P5T' || tab === 'P5S' ? (
+          {tab === 'P5T' || tab === 'P5S' || tab === 'P4AU' ? (
             <p className="help">Les vidéos de {tab} ne sont pas encore prises en charge.</p>
           ) : movies === null ? <p className="help"><span className="spin" /> Lecture des vidéos du jeu…</p> : movies.length === 0 ? (
             <p className="help">Vidéos introuvables : le jeu doit être ajouté dans Reloaded-II.</p>

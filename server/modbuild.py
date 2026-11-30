@@ -83,8 +83,9 @@ def mod_config(data: dict) -> dict:
         "ReleaseMetadataFileName": f"{m['id']}.ReleaseMetadata.json",
         "PluginData": plugin,
         "IsUniversalMod": False,
-        "ModDependencies": ["reloaded.sharedlib.hooks", "BGME.Framework.API", "Ryo.Reloaded"],
-        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "crifs.v2.hook", "reloaded.universal.redirector", "UnrealEssentials"],
+        "ModDependencies": ["reloaded.sharedlib.hooks"],
+        "OptionalDependencies": ["BGME.Framework", "BGME.Framework.P3R", "BGME.Framework.API", "Ryo.Reloaded",
+                                 "crifs.v2.hook", "reloaded.universal.redirector", "UnrealEssentials"],
         "SupportedAppId": [g["exe"] for g in project.GAMES.values()],
         "ProjectUrl": m.get("youtube") or "",
     }
@@ -129,6 +130,28 @@ def _p5t_redirects(mod_dir: Path, stem_dir: str) -> list[dict]:
     return out
 
 
+def _p4au_redirects(mod_dir: Path, stem_dir: str) -> list[dict]:
+    """Chaque asset FPAC refait (nommé par son MD5) remplace asset/<md5> du jeu.
+
+    Le « stem » est le MD5 de l'asset : deux covers qui visent la même musique
+    sont ainsi départagées (ou tirées au hasard avec l'originale).
+    """
+    folder = mod_dir / "P4AU" / stem_dir
+    if not folder.exists():
+        return []
+    return [{"stem": f.name, "old": f"asset/{f.name}", "file": f"P4AU/{stem_dir}/{f.name}"}
+            for f in sorted(folder.iterdir()) if f.is_file()]
+
+
+def _redirects(mod_dir: Path, cover: dict, game: str) -> list[dict]:
+    stem = project.file_stem(cover, game)
+    if game == "P5T":
+        return _p5t_redirects(mod_dir, stem)
+    if game == "P4AU":
+        return _p4au_redirects(mod_dir, stem)
+    return []
+
+
 def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     """Met le dossier du mod à jour : DLL, ModConfig.json, covers.json, image. L'audio y est déjà."""
     mod_dir.mkdir(parents=True, exist_ok=True)
@@ -141,7 +164,7 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     runtime = [{"key": project.option(game, c["key"]), "game": game, "cueId": g["cue_id"], "targets": g["targets"],
                 "movies": [{"bind": "R2\\" + m["path"].replace("/", "\\"), "file": f"Openings/{game}/{m['path']}"}
                            for m in g.get("movies", [])],
-                "redirects": _p5t_redirects(mod_dir, project.file_stem(c, game)) if game == "P5T" else []}
+                "redirects": _redirects(mod_dir, c, game)}
                for c in data["covers"] for game, g in c["games"].items() if game != "P5S"]
     (mod_dir / "covers.json").write_text(json.dumps(runtime, indent=2), "utf-8")
     preview = ROOT / "data" / "Preview.png"
@@ -155,6 +178,10 @@ def build(data: dict, mod_dir: Path, build_dir: Path) -> dict:
     if (mod_dir / "P5T").exists():
         for d in (mod_dir / "P5T").iterdir():
             if d.is_dir() and f"P5T/{d.name}" not in wanted:
+                shutil.rmtree(d, ignore_errors=True)
+    if (mod_dir / "P4AU").exists():
+        for d in (mod_dir / "P4AU").iterdir():
+            if d.is_dir() and f"P4AU/{d.name}" not in wanted:
                 shutil.rmtree(d, ignore_errors=True)
     return {"rebuilt": rebuilt}
 

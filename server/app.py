@@ -21,6 +21,7 @@ import looper
 import modbuild
 import openings
 import originals
+import p4au
 import p5s
 import p5t
 import project
@@ -159,7 +160,7 @@ def needed_mods(game: str) -> list[str]:
     """Mods à installer pour que les covers marchent dans ce jeu."""
     if game == "P5S":
         return []
-    if game == "P5T":
+    if game in ("P5T", "P4AU"):
         return [project.GAMES[game]["framework"], "reloaded.sharedlib.hooks"]
     if game == "P3R":
         return [project.GAMES[game]["framework"], *OUR_DEPS, "UnrealEssentials"]
@@ -173,12 +174,16 @@ def reloaded_status() -> dict:
     paths = reloaded_paths()
     out = {"installed": bool(paths), "manual": bool(load_config().get("reloaded_dir")), "root": "", "mod": str(mod),
            "linked": False, "running": False, "games": {}}
+    # P5S se patche directement dans le jeu : rien à installer ni à activer dans Reloaded-II.
+    out["games"]["P5S"] = {"added": True, "framework_id": "", "missing": [], "enabled": True}
     if not paths:
         return out
     target = paths["mods"] / mid
     out.update(root=str(paths["root"]), running=deps.reloaded_running(),
                linked=target.exists() and mod.exists() and target.resolve() == mod.resolve())
     for game, info in project.GAMES.items():
+        if game == "P5S":
+            continue
         _, cfg = _app_config(paths, game)
         enabled = set((cfg or {}).get("EnabledMods") or [])
         ok = mid in enabled and info["framework"] in enabled and (game != "P3R" or "UnrealEssentials" in enabled)
@@ -304,8 +309,40 @@ def source_file(key: str) -> Path | None:
     return files[0] if files else None
 
 
+def p4au_dir(cover: dict) -> Path:
+    """Dossier des assets P4AU refaits : un fichier FPAC par musique remplacée."""
+    return mod_dir() / "P4AU" / project.file_stem(cover, "P4AU")
+
+
 def built_file(cover: dict, game: str) -> Path:
+    if game == "P4AU":
+        return p4au_dir(cover)
     return mod_dir() / "BGME" / game / f"{project.file_stem(cover, game)}.{tools.FORMATS[game]['ext']}"
+
+
+def p4au_built(cover: dict, g: dict) -> bool:
+    names = p4au_asset_names(g)
+    d = p4au_dir(cover)
+    return bool(names) and all((d / n).exists() for n in names)
+
+
+def p4au_asset_names(g: dict) -> list[str]:
+    tracks = {t["cue_id"]: t for t in _music_list("P4AU")}
+    return [tracks[cue]["asset"] for cue in g.get("targets", []) if cue in tracks]
+
+
+def build_p4au(cover: dict, g: dict, master: Path, gain_db: float, loop: tuple[float, float] | None) -> None:
+    """Refait les archives FPAC de chaque musique remplacée (une par piste)."""
+    d = p4au_dir(cover)
+    shutil.rmtree(d, ignore_errors=True)
+    gd = game_dir("P4AU")
+    if not gd or not g.get("targets"):
+        return
+    tracks = {t["cue_id"]: t for t in _music_list("P4AU")}
+    for cue in g["targets"]:
+        track = tracks.get(cue)
+        if track:
+            p4au.build_asset(master, gd, track, d / track["asset"], gain_db, loop)
 
 
 def movie_file(game: str, path: str) -> Path:
@@ -386,6 +423,12 @@ def game_dir(game: str) -> Path | None:
             cand = Path(drive) / "steamapps" / "common" / "P5S"
             if (cand / p5s.BGM_FILE_REL).exists():
                 return cand
+    if game == "P4AU":
+        for drive in ("C:\\Program Files (x86)\\Steam", "D:\\SteamLibrary", "E:\\SteamLibrary", "F:\\SteamLibrary"):
+            for folder in ("P4U2", "Persona 4 Arena Ultimax"):
+                cand = Path(drive) / "steamapps" / "common" / folder
+                if (cand / "asset").is_dir():
+                    return cand
     return None
 
 
@@ -433,6 +476,8 @@ def parse_loop(text: str) -> tuple[float, float] | str | None:
 def _music_list(game: str) -> list[dict]:
     if game == "P5S":
         return p5s.list_tracks(game_dir("P5S"), CACHE / "p5s_tracks.json")
+    if game == "P4AU":
+        return p4au.list_tracks(game_dir("P4AU"), CACHE / "p4au_tracks.json")
     paths = reloaded_paths()
     return project.music(game, paths["mods"] if paths else None)
 
@@ -479,6 +524,14 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
 
     for game in games or list(c["games"]):
         g = c["games"][game]
+        if game == "P4AU":
+            if g.get("targets"):
+                lufs, measured = target_lufs(game, g)
+                g["target_lufs"], g["measured"] = lufs, measured
+                build_p4au(c, g, master, min(-8.0, lufs + 3.0) - c["lufs"], loop)
+            else:
+                shutil.rmtree(p4au_dir(c), ignore_errors=True)
+            continue
         dst = built_file(c, game)
         for old in dst.parent.glob(f"{g['cue_id']}_*"):
             old.unlink()
@@ -486,7 +539,14 @@ def convert_cover(key: str, games: list[str] | None = None) -> dict:
             lufs, measured = target_lufs(game, g)
             boosted = min(-8.0, lufs + 3.0)
             g["target_lufs"], g["measured"] = lufs, measured
-            tools.convert(master, game, dst, boosted - c["lufs"], loop)
+            max_bytes = None
+            if game == "P5S":
+                gd = game_dir("P5S")
+                caps = [p5s.slot_capacity(gd, cue) for cue in g["targets"]] if gd else []
+                caps = [cap for cap in caps if cap and cap > 0]
+                if caps:
+                    max_bytes = min(caps)
+            tools.convert(master, game, dst, boosted - c["lufs"], loop, max_bytes)
             if game == "P5T":
                 build_p5t_pairs(c, g)
             elif game == "P5S":
@@ -531,10 +591,16 @@ def cover_view(c: dict, modes: dict) -> dict:
         for m in g.get("movies", []):
             f = movie_file(game, m["path"])
             movies.append({**m, "built": f.exists(), "version": int(f.stat().st_mtime) if f.exists() else 0})
-        music_ok = built.exists() or not g.get("targets")
-        games[game] = {**g, "movies": movies, "option": opt, "music_built": built.exists(),
+        if game == "P4AU":
+            files = [f for f in built.glob("*") if f.is_file()] if built.exists() else []
+            music_ok = not g.get("targets") or p4au_built(c, g)
+            version = int(max((f.stat().st_mtime for f in files), default=0))
+        else:
+            music_ok = built.exists() or not g.get("targets")
+            version = int(built.stat().st_mtime) if built.exists() else 0
+        games[game] = {**g, "movies": movies, "option": opt, "music_built": music_ok,
                        "built": music_ok and all(m["built"] for m in movies),
-                       "version": int(built.stat().st_mtime) if built.exists() else 0,
+                       "version": version,
                        "user_mode": modes.get(opt, g.get("mode"))}
     return {**{k: v for k, v in c.items() if k != "old_key"}, "games": games, "source": src.name if src else ""}
 
@@ -624,7 +690,7 @@ def edit_cover(key: str, body: CoverIn):
         if body.games is not None:
             if not body.games:
                 raise HTTPException(400, "Garde au moins un jeu.")
-            old_files = {g: built_file(c, g) for g in c["games"]}
+            old_files = {g: p4au_dir(c) if g == "P4AU" else built_file(c, g) for g in c["games"]}
             old_cues = {g: v["cue_id"] for g, v in c["games"].items()}
             before = {g: (v.get("targets"), [(m["path"], m.get("offset")) for m in v.get("movies", [])])
                       for g, v in c["games"].items()}
@@ -633,7 +699,9 @@ def edit_cover(key: str, body: CoverIn):
                              (v.get("targets"), [(m["path"], m.get("offset")) for m in v.get("movies", [])])]
         project.save(data)
     for game in removed:
-        if old_files[game].exists():
+        if game == "P4AU":
+            shutil.rmtree(old_files[game], ignore_errors=True)
+        elif old_files[game].exists():
             old_files[game].unlink()
         if game == "P5T":
             cleanup_p5t(old_cues[game])
@@ -679,7 +747,9 @@ def delete_cover(key: str):
         data["covers"].remove(c)
         project.save(data)
     for game in c["games"]:
-        if built_file(c, game).exists():
+        if game == "P4AU":
+            shutil.rmtree(p4au_dir(c), ignore_errors=True)
+        elif built_file(c, game).exists():
             built_file(c, game).unlink()
         if game == "P5T":
             cleanup_p5t(c["games"][game]["cue_id"])
@@ -718,6 +788,11 @@ def reconvert(key: str):
 
 
 def _decoded(c: dict, game: str) -> Path:
+    if game == "P4AU":
+        master = CACHE / "master" / f"{c['key']}.wav"
+        if not master.exists():
+            raise HTTPException(404, "Cette cover n'a pas encore de fichier audio pour ce jeu.")
+        return master
     built = built_file(c, game)
     if not built.exists():
         raise HTTPException(404, "Cette cover n'a pas encore de fichier audio pour ce jeu.")

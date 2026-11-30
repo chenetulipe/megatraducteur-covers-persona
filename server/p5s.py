@@ -5,13 +5,9 @@ Les 114 musiques BGM sont stockées bout à bout dans data/motor_rsc/data/0x272c
 """
 import json
 import struct
-import subprocess
-import tempfile
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-
-import tools
 
 BGM_FILE_REL = Path("data/motor_rsc/data/0x272c6efb.file")
 TSRS_START = 56          # taille de l'en-tête IDRK0000
@@ -112,6 +108,17 @@ def read_original(game_dir: Path, track: dict, backup_dir: Path | None = None) -
     return _decrypt_kvs(seed, raw_sec, hdr_sz, sec_sz, kvs_sz)
 
 
+def slot_capacity(game_dir: Path | None, cue_id: int) -> int | None:
+    """Taille max du .ogg pour une piste (la section contient un en-tête KOVS de 32 octets)."""
+    bgm = _bgm_path(game_dir)
+    if not bgm:
+        return None
+    _, sections = _read_seed_and_sections(bgm)
+    if cue_id >= len(sections):
+        return None
+    return sections[cue_id]["sec_sz"] - SEC_HDR - 8 - 32
+
+
 def build_section(ogg_path: Path, ktid: int, target_sec_sz: int, seed: bytes) -> bytes:
     """Encapsule un .ogg Vorbis en section KOVS chiffrée de taille exactement target_sec_sz."""
     ogg = bytearray(ogg_path.read_bytes())
@@ -129,26 +136,6 @@ def build_section(ogg_path: Path, ktid: int, target_sec_sz: int, seed: bytes) ->
         enc = Cipher(algorithms.Blowfish(seed), modes.ECB()).encryptor()
         buf[SEC_HDR:SEC_HDR + enc_len] = enc.update(bytes(buf[SEC_HDR:SEC_HDR + enc_len]))
     return bytes(buf)
-
-
-def encode_ogg_for_slot(master_wav: Path, dst_ogg: Path, gain_db: float, loop: tuple[float, float] | None, max_bytes: int) -> None:
-    """Encode en Ogg Vorbis 48 kHz (avec LOOPSTART/LOOPLENGTH) en tenant dans max_bytes."""
-    dst_ogg.parent.mkdir(parents=True, exist_ok=True)
-    meta = []
-    if loop is not None:
-        start_s = max(0, int(round(loop[0] * 48000)))
-        end_s = max(start_s + 1, int(round(loop[1] * 48000)))
-        meta = ["-metadata", f"LOOPSTART={start_s}", "-metadata", f"LOOPLENGTH={end_s - start_s}"]
-    for bitrate in ("224k", "160k", "128k", "96k", "64k"):
-        tools.run([
-            tools.ffmpeg(), "-y", "-hide_banner", "-i", master_wav,
-            "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.891:level=disabled",
-            "-ar", "48000", "-ac", "2", "-c:a", "libvorbis", "-b:a", bitrate,
-            *meta, dst_ogg,
-        ])
-        if dst_ogg.stat().st_size <= max_bytes:
-            return
-    raise RuntimeError(f"Impossible de faire tenir la cover dans {max_bytes} octets.")
 
 
 def sync_game(game_dir: Path | None, active_ogg_by_cue: dict[int, Path], backup_dir: Path) -> None:

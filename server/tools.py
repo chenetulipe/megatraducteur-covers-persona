@@ -14,6 +14,7 @@ VGMSTREAM = TOOLS / "vgmstream" / "vgmstream-cli.exe"
 P5R_KEYCODE = "9923540143823782"  # sans ce chiffrement, l'ADX sort saturé dans P5R
 
 # P5R : ADX chiffré. P4G / P3P / P3R / P5T : HCA non chiffré. P5S : Ogg Vorbis (KOVS).
+# P4AU n'est pas ici : son XWB/MS ADPCM est refait par p4au.py.
 FORMATS = {
     "P5R": {"ext": "adx", "rate": 44100, "args": ["--keycode", P5R_KEYCODE]},
     "P4G": {"ext": "hca", "rate": 44100, "args": []},
@@ -84,10 +85,11 @@ def loudness(wav: Path) -> float:
     return float(m[-1])
 
 
-def convert(master_wav: Path, game: str, dst: Path, gain_db: float, loop: tuple[float, float] | None) -> None:
+def convert(master_wav: Path, game: str, dst: Path, gain_db: float, loop: tuple[float, float] | None,
+            max_bytes: int | None = None) -> None:
     """Encode la cover au format du jeu, avec le volume voulu et les points de boucle (en secondes).
 
-    loop = None : pas de boucle.
+    loop = None : pas de boucle. max_bytes : taille maximale (P5S : place fixe dans le .file).
     """
     fmt = FORMATS[game]
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -97,10 +99,14 @@ def convert(master_wav: Path, game: str, dst: Path, gain_db: float, loop: tuple[
             start = max(0, int(round(loop[0] * fmt["rate"])))
             end = max(start + 1, int(round(loop[1] * fmt["rate"])))
             meta = ["-metadata", f"LOOPSTART={start}", "-metadata", f"LOOPLENGTH={end - start}"]
-        run([ffmpeg(), "-y", "-hide_banner", "-i", master_wav,
-             "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.891:level=disabled",
-             "-ar", str(fmt["rate"]), "-ac", "2", "-c:a", "libvorbis", "-b:a", "192k", *meta, dst])
-        return
+        bitrates = ["192k"] if max_bytes is None else ["192k", "160k", "128k", "96k", "64k", "48k"]
+        for bitrate in bitrates:
+            run([ffmpeg(), "-y", "-hide_banner", "-i", master_wav,
+                 "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.891:level=disabled",
+                 "-ar", str(fmt["rate"]), "-ac", "2", "-c:a", "libvorbis", "-b:a", bitrate, *meta, dst])
+            if max_bytes is None or dst.stat().st_size <= max_bytes:
+                return
+        raise RuntimeError(f"Impossible de faire tenir la cover dans {max_bytes} octets.")
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "cover.wav"
         # Gain fixe (garde les nuances de la chanson) + limiteur pour ne jamais saturer.

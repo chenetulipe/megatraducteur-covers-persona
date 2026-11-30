@@ -8,12 +8,13 @@ import threading
 from pathlib import Path
 
 import cri
+import p4au
 import p5s
 import p5t
 import tools
 
 # Volume de référence (LUFS) quand la musique d'origine n'est pas lisible (P3R : archives Unreal).
-DEFAULT_LUFS = {"P5R": -12.0, "P4G": -12.0, "P3P": -12.0, "P3R": -10.0, "P5T": -10.0, "P5S": -10.0}
+DEFAULT_LUFS = {"P5R": -12.0, "P4G": -12.0, "P3P": -12.0, "P3R": -10.0, "P5T": -10.0, "P5S": -10.0, "P4AU": -10.0}
 
 _lock = threading.Lock()
 
@@ -61,6 +62,8 @@ def read_original(game: str, game_dir: Path, track: dict) -> tuple[bytes, str] |
     if game == "P5S":
         kvs = p5s.read_original(game_dir, track, tools.ROOT / "data" / "cache" / "p5s_orig")
         return (kvs, ".kvs") if kvs else None
+    if game == "P4AU":
+        return p4au.read_original(game_dir, track)
     m = re.search(r"(\d+)\.\w+$", out)
     if not m:
         return None
