@@ -26,6 +26,22 @@ FORMATS = {
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def _dotnet_dir() -> Path:
+    """Dossier d'installation du SDK .NET.
+
+    Le SDK contient des chemins de ~180 caractères : si le dossier de l'outil est déjà profond
+    (ex. Téléchargements\\xxx-main\\xxx-main), l'extraction dépasse la limite de 260 caractères de Windows.
+    Dans ce cas on installe dans un dossier court du profil utilisateur.
+    """
+    local = TOOLS / "dotnet"
+    if os.name != "nt" or len(str(local)) <= 70:
+        return local
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "CoversLab" / "dotnet"
+
+
+DOTNET_DIR = _dotnet_dir()
+
+
 def ffmpeg() -> str:
     try:
         import imageio_ffmpeg
@@ -36,7 +52,7 @@ def ffmpeg() -> str:
 
 def dotnet() -> str | None:
     """Un dotnet avec un SDK 8 ou plus : celui de tools/, du profil, ou du système."""
-    for exe in (TOOLS / "dotnet" / "dotnet.exe", Path.home() / ".dotnet" / "dotnet.exe", shutil.which("dotnet")):
+    for exe in (DOTNET_DIR / "dotnet.exe", TOOLS / "dotnet" / "dotnet.exe", Path.home() / ".dotnet" / "dotnet.exe", shutil.which("dotnet")):
         if not exe or not Path(exe).exists():
             continue
         r = subprocess.run([str(exe), "--list-sdks"], capture_output=True, creationflags=NO_WINDOW)
