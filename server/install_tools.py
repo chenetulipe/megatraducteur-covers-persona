@@ -51,7 +51,7 @@ def main() -> int:
             script = tools.TOOLS / "dotnet-install.ps1"
             script.write_bytes(fetch("https://dot.net/v1/dotnet-install.ps1"))
             subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                            "-Channel", "8.0", "-InstallDir", str(tools.TOOLS / "dotnet")], check=True)
+                            "-Channel", "8.0", "-InstallDir", str(tools.DOTNET_DIR)], check=True)
         except Exception as e:
             print(f"  Installation de .NET impossible : {e}", flush=True)
         if not tools.dotnet():
