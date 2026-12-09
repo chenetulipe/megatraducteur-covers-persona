@@ -27,7 +27,8 @@ public class Mod : ModBase
     private readonly IModConfig _modConfig;
     private Config _configuration;
 
-    private readonly IBgmeApi? _bgme;
+    // Typé object : IBgmeApi vient de BGME Framework, absent si le joueur ne l'a pas activé.
+    private object? _bgme;
     private readonly string? _game;
     private readonly string _modDir;
     private readonly Cover[] _covers = [];
@@ -67,14 +68,26 @@ public class Mod : ModBase
 
         if (_game != "P3R") BindMovies();
 
-        _modLoader.GetController<IBgmeApi>().TryGetTarget(out _bgme);
-        if (_bgme == null)
-        {
-            Log("BGME Framework introuvable : installe-le et active-le pour ce jeu.");
-            return;
-        }
+        if (!BindBgme())
+            Log("BGME Framework introuvable : installe-le et active-le pour ce jeu (Reloaded-II, mods du jeu).");
+    }
 
+    // À part : BGME.Framework.Interfaces n'est chargé que si BGME est là (sinon le mod ne doit pas planter).
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private bool BindBgme()
+    {
+        try
+        {
+            _modLoader.GetController<IBgmeApi>().TryGetTarget(out var api);
+            if (api == null) return false;
+            _bgme = api;
+        }
+        catch (Exception e) when (e is FileNotFoundException or FileLoadException)
+        {
+            return false;
+        }
         Apply();
+        return true;
     }
 
     // À part : Universal Redirector sert à P5T (paires .acb/.awb) et P4AU (assets FPAC).
@@ -171,15 +184,16 @@ public class Mod : ModBase
         });
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private void Apply()
     {
-        if (_bgme == null || _game == null) return;
+        if (_bgme is not IBgmeApi bgme || _game == null) return;
 
         var text = BuildScript(_game);
         Func<string> script = () => text;
 
-        if (_script == null) _bgme.AddMusicScript(script);
-        else _bgme.AddMusicScript(script, _script); // remplace l'ancien script (config changée en jeu)
+        if (_script == null) bgme.AddMusicScript(script);
+        else bgme.AddMusicScript(script, _script); // remplace l'ancien script (config changée en jeu)
         _script = script;
     }
 
@@ -233,7 +247,7 @@ public class Mod : ModBase
     {
         _configuration = configuration;
         Log("Config modifiée : mise à jour des musiques.");
-        Apply();
+        if (_bgme != null) Apply();
     }
     #endregion
 
