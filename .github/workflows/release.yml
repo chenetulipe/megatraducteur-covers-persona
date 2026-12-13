@@ -1,12 +1,24 @@
 name: Release
 
-# Pousser un tag « vX.Y.Z » (même numéro que le fichier VERSION) fabrique et publie la Release :
-#   - le mod pour les joueurs (zip à glisser dans Reloaded-II)
-#   - le Covers Lab tout compris pour Windows (Python, outils et DLL inclus : rien à installer)
-# « Run workflow » à la main, ou une Pull Request, fabrique seulement les fichiers (dans « Artifacts »), sans publier.
+# À chaque modification du dépôt qui change le mod ou l'outil (nouvelle cover, audio, code…) sur la branche main :
+#   1. le numéro de version est mis à jour tout seul (1.1.<numéro d'exécution>)
+#   2. le mod pour les joueurs et le Covers Lab tout compris (Windows) sont fabriqués
+#   3. une nouvelle Release est publiée, et TOUTES les anciennes sont supprimées : il n'en reste qu'une
+# Liens fixes vers la dernière version :
+#   https://github.com/<proprietaire>/<depot>/releases/latest/download/IQC-Covers-Persona.zip
+#   https://github.com/<proprietaire>/<depot>/releases/latest/download/Covers-Lab-windows.zip
+# Une Pull Request fabrique seulement les fichiers (dans « Artifacts »), sans rien publier.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths:
+      - "covers.json"
+      - "sources/**"
+      - "mod/**"
+      - "server/**"
+      - "web/dist/**"
+      - "requirements.txt"
+      - "start.bat"
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -14,8 +26,16 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION_BASE: "1.1"
+
 jobs:
   release:
+    if: github.actor != 'github-actions[bot]'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,15 +48,13 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Vérifier que le tag correspond au fichier VERSION
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Numéro de version
+        id: ver
         shell: bash
         run: |
-          version="$(tr -d '[:space:]' < VERSION)"
-          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
-            echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à VERSION ($version)."
-            exit 1
-          fi
+          version="${VERSION_BASE}.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          python server/set_version.py "$version"
 
       - name: Dépendances Python
         run: python -m pip install -r requirements.txt
@@ -50,18 +68,43 @@ jobs:
       - name: Fabriquer le Covers Lab tout compris
         run: python server/package_lab.py dist
 
+      - name: Noms de fichiers fixes (sans numéro de version)
+        shell: bash
+        run: |
+          cd dist
+          mv IQC-Covers-Persona-v*.zip IQC-Covers-Persona.zip
+          mv Covers-Lab-v*-windows.zip Covers-Lab-windows.zip
+          ls -l *.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-files
           path: dist/*.zip
 
-      - name: Publier la Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publier la Release et supprimer les anciennes
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.zip \
-            --title "$GITHUB_REF_NAME" \
-            --notes "**Joueurs** : glisse le zip « IQC-Covers-Persona » dans la fenêtre de Reloaded-II, puis active BGME Framework pour le jeu.
-          **Covers Lab** : télécharge « Covers-Lab-…-windows.zip », décompresse-le, double-clique sur start.bat (rien à installer)."
+          set -e
+          tag="v$VERSION"
+          # La version est écrite dans le dépôt (l'outil la compare à celle de la Release pour proposer la mise à jour)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION covers.json
+          git commit -m "Version $VERSION" || true
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh release create "$tag" dist/IQC-Covers-Persona.zip dist/Covers-Lab-windows.zip \
+            --target "$(git rev-parse HEAD)" --latest \
+            --title "$tag" \
+            --notes "**Joueurs** : glisse « IQC-Covers-Persona.zip » dans la fenêtre de Reloaded-II, puis active BGME Framework pour le jeu.
+          **Covers Lab** : télécharge « Covers-Lab-windows.zip », décompresse-le, double-clique sur start.bat (rien à installer)."
+          # Il ne reste que la dernière Release
+          for old in $(gh release list --limit 200 --json tagName --jq '.[].tagName'); do
+            if [ "$old" != "$tag" ]; then
+              gh release delete "$old" --cleanup-tag --yes
+            fi
+          done
