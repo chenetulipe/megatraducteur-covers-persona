@@ -5,3 +5,6 @@ mod/obj/
 mod/Generated/
 web/node_modules/
 __pycache__/
+dist/
+dist_stage/
+prebuilt/

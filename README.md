@@ -24,10 +24,12 @@ Il faut aussi activer **BGME Framework** (P5R, P4G, P3P), **BGME Framework P3R**
 
 ### Installation
 
-1. **Code → Download ZIP** (ou les Releases), dézipper où on veut.
+1. Page **Releases** du dépôt → télécharger **`Covers-Lab-…-windows.zip`**, le dézipper où on veut. Python, les outils et la DLL du mod sont déjà dedans : rien à installer.
 2. Double-clic sur **`start.bat`**.
 
-Au premier lancement, tout s'installe tout seul : Python (si besoin), ffmpeg, VGAudio, vgmstream et le SDK .NET 8 (dans `tools/`, sans droits admin). L'outil s'ouvre ensuite dans le navigateur (http://127.0.0.1:8006). Garder la fenêtre noire ouverte pendant l'utilisation. Relancer `start.bat` alors que l'outil tourne déjà rouvre simplement la page.
+L'outil s'ouvre dans le navigateur (http://127.0.0.1:8006). Garder la fenêtre noire ouverte pendant l'utilisation. Relancer `start.bat` alors que l'outil tourne déjà rouvre simplement la page.
+
+Le SDK .NET 8 (~280 Mo, dans `tools/`, sans droits admin) n'est téléchargé que si on ajoute ou modifie une cover, parce qu'il faut recompiler la DLL du mod. Avec « Code → Download ZIP » (sans Python inclus), il faut Python 3.12 installé : `start.bat` s'occupe des dépendances.
 
 ### Utilisation
 
@@ -71,4 +73,4 @@ Image du mod : `mod/Preview.png` (pour en essayer une autre sans toucher au dép
 - `web/` : interface (React + Vite). `web/dist` est la version compilée, utilisée telle quelle. Pour la modifier : `cd web && npm install && npm run build`.
 - `mod/` : code C# du mod Reloaded-II.
 
-Pour publier une version de l'outil : changer `VERSION`, puis créer une Release GitHub avec le tag correspondant (`v1.1.0`). L'outil propose alors la mise à jour (les covers, l'audio et le mod sont gardés).
+Pour publier une version : changer `VERSION` (et `mod.version` dans `covers.json` si le mod change), commiter, puis pousser le tag correspondant : `git tag v1.1.0 && git push origin v1.1.0`. GitHub Actions (`.github/workflows/release.yml`) fabrique le zip du mod pour les joueurs et le Covers Lab tout compris, et publie la Release. L'outil propose alors la mise à jour (les covers, l'audio et le mod sont gardés).

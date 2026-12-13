@@ -1,0 +1,67 @@
+name: Release
+
+# Pousser un tag « vX.Y.Z » (même numéro que le fichier VERSION) fabrique et publie la Release :
+#   - le mod pour les joueurs (zip à glisser dans Reloaded-II)
+#   - le Covers Lab tout compris pour Windows (Python, outils et DLL inclus : rien à installer)
+# « Run workflow » à la main, ou une Pull Request, fabrique seulement les fichiers (dans « Artifacts »), sans publier.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Vérifier que le tag correspond au fichier VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à VERSION ($version)."
+            exit 1
+          fi
+
+      - name: Dépendances Python
+        run: python -m pip install -r requirements.txt
+
+      - name: Outils (VGAudio, vgmstream)
+        run: python server/install_tools.py
+
+      - name: Fabriquer le mod
+        run: python server/release_build.py dist
+
+      - name: Fabriquer le Covers Lab tout compris
+        run: python server/package_lab.py dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/*.zip
+
+      - name: Publier la Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+            --title "$GITHUB_REF_NAME" \
+            --notes "**Joueurs** : glisse le zip « IQC-Covers-Persona » dans la fenêtre de Reloaded-II, puis active BGME Framework pour le jeu.
+          **Covers Lab** : télécharge « Covers-Lab-…-windows.zip », décompresse-le, double-clique sur start.bat (rien à installer)."
