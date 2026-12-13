@@ -8,26 +8,33 @@ echo   MegaTraducteur Covers Lab - covers FR pour P5R, P4G, P3R, P3P et P5T
 echo   ---------------------------------------------------------------------
 echo.
 
-rem 1. Trouver Python (sinon l'installer automatiquement)
+rem 1. Python : celui fourni avec l'outil (dossier python\), sinon celui de l'ordinateur
 set "PYEXE="
 set "PYARG="
+set "BUNDLED="
+if exist "%~dp0python\python.exe" goto bundled
 py -3 --version > nul 2> nul && (set "PYEXE=py" & set "PYARG=-3")
 if not defined PYEXE python --version > nul 2> nul && set "PYEXE=python"
-if not defined PYEXE (
-    echo   Python n'est pas installe : installation automatique, patiente un peu...
-    winget install -e --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements
-    if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
-)
-if not defined PYEXE (
-    echo.
-    echo   Impossible d'installer Python automatiquement.
-    echo   Installe-le depuis https://www.python.org/downloads/ puis relance ce fichier.
-    pause
-    exit /b 1
-)
+if not defined PYEXE goto nopython
+goto launch
+
+:bundled
+set "PYEXE=%~dp0python\python.exe"
+set "BUNDLED=1"
+goto launch
+
+:nopython
+echo   Python est introuvable.
+echo   Telecharge la version "Covers-Lab-...-windows.zip" sur la page Releases du projet
+echo   (Python est deja inclus), ou installe Python 3.12 depuis https://www.python.org/downloads/
+echo   puis relance ce fichier.
+echo.
+pause
+exit /b 1
 
 :launch
-rem 2. Dependances Python (rapide si deja installees)
+rem 2. Dependances Python (deja incluses dans la version "windows" des Releases)
+if defined BUNDLED goto tools
 echo   Verification des dependances...
 if not exist data mkdir data
 "%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check --no-warn-script-location -r requirements.txt > data\pip.log 2>&1
@@ -38,7 +45,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem 3. Outils (VGAudio, vgmstream, SDK .NET) : telecharges au premier lancement
+:tools
+rem 3. Petits outils (VGAudio, vgmstream) : deja inclus dans les Releases, sinon telecharges ici.
+rem    Le SDK .NET (~280 Mo) n'est telecharge que si tu ajoutes ou modifies une cover.
 "%PYEXE%" %PYARG% server\install_tools.py
 if errorlevel 1 (
     echo   Le telechargement des outils a echoue. Verifie ta connexion internet puis relance.

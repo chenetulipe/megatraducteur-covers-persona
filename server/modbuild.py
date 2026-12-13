@@ -12,6 +12,7 @@ import tools
 ROOT = tools.ROOT
 SRC = ROOT / "mod"
 GENERATED = SRC / "Generated" / "CoversConfig.g.cs"
+PREBUILT = ROOT / "prebuilt"  # DLL déjà compilée, fournie avec les Releases (voir server/release_build.py)
 
 MODE_ENUM = {"Remplacer": "Remplacer", "Aleatoire": "Aleatoire", "Desactivee": "Desactivee"}
 
@@ -105,13 +106,29 @@ def build_dll(data: dict, build_dir: Path) -> bool:
     out = build_dir / "dll"
     if stamp.exists() and stamp.read_text() == h.hexdigest() and (out / "megatraducteur.covers.dll").exists():
         return False
+    # DLL déjà compilée par la publication (identique à ce qu'on obtiendrait) : pas besoin du SDK .NET
+    pre_stamp = PREBUILT / "stamp.txt"
+    if (pre_stamp.exists() and pre_stamp.read_text().strip() == h.hexdigest()
+            and (PREBUILT / "dll" / "megatraducteur.covers.dll").exists()):
+        if out.exists():
+            shutil.rmtree(out)
+        shutil.copytree(PREBUILT / "dll", out)
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(h.hexdigest())
+        return True
     exe = tools.dotnet()
     if not exe:
-        raise RuntimeError("Le SDK .NET 8 est introuvable : relance start.bat pour l'installer.")
+        import install_tools
+        install_tools.install_dotnet()  # gros téléchargement, fait seulement quand une compilation est nécessaire
+        exe = tools.dotnet()
+    if not exe:
+        raise RuntimeError("Le SDK .NET 8 est introuvable : relance l'outil pour l'installer.")
     if out.exists():
         shutil.rmtree(out)
     import os
     env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+    # Le modèle de mod Reloaded exige cette variable (posée par Reloaded-II), mais la compilation n'y écrit rien
+    env.setdefault("RELOADEDIIMODS", str(build_dir / "mods"))
     tools.run([exe, "build", SRC / "megatraducteur.covers.csproj", "-c", "Release", "-o", out, "--nologo", "-v", "q"], env=env)
     tools.run([exe, "build-server", "shutdown"], env=env)
     stamp.write_text(h.hexdigest())
