@@ -127,6 +127,8 @@ def build_dll(data: dict, build_dir: Path) -> bool:
         shutil.rmtree(out)
     import os
     env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+    # Le modèle de mod Reloaded exige cette variable (posée par Reloaded-II), mais la compilation n'y écrit rien
+    env.setdefault("RELOADEDIIMODS", str(build_dir / "mods"))
     tools.run([exe, "build", SRC / "megatraducteur.covers.csproj", "-c", "Release", "-o", out, "--nologo", "-v", "q"], env=env)
     tools.run([exe, "build-server", "shutdown"], env=env)
     stamp.write_text(h.hexdigest())
